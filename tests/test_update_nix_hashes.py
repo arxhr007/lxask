@@ -28,7 +28,10 @@ SUMS = f"""\
 
 
 def hashes_file(tmp_path, release="v1.5.11", model=None):
-    model = model or {"embed.gguf": "sha256-old", "lxask-round4-Q4_K_M.gguf": "sha256-old"}
+    model = model or {
+        "embed.gguf": "sha256-old",
+        "lxask-round4-Q4_K_M.gguf": "sha256-old",
+    }
     path = tmp_path / "hashes.json"
     path.write_text(json.dumps({"release": release, "model": model}, indent=2) + "\n")
     return path
@@ -72,11 +75,17 @@ def test_parse_sums_rejects_other_lines():
 
 
 def test_refresh_keeps_names_and_order_and_sets_the_release():
-    current = {"release": "v1.5.11", "model": {"lxask-round4-Q4_K_M.gguf": "x", "embed.gguf": "y"}}
+    current = {
+        "release": "v1.5.11",
+        "model": {"lxask-round4-Q4_K_M.gguf": "x", "embed.gguf": "y"},
+    }
     new = nix_hashes.refresh(current, nix_hashes.parse_sums(SUMS), "v1.5.12")
     assert new == {
         "release": "v1.5.12",
-        "model": {"lxask-round4-Q4_K_M.gguf": MODEL_SRI, "embed.gguf": nix_hashes.to_sri(OTHER_HEX)},
+        "model": {
+            "lxask-round4-Q4_K_M.gguf": MODEL_SRI,
+            "embed.gguf": nix_hashes.to_sri(OTHER_HEX),
+        },
     }
     assert list(new["model"]) == ["lxask-round4-Q4_K_M.gguf", "embed.gguf"]
 
@@ -86,12 +95,16 @@ def test_refresh_stops_when_a_listed_file_was_renamed():
     with pytest.raises(SystemExit, match="renamed a model file") as error:
         nix_hashes.refresh(current, nix_hashes.parse_sums(SUMS), "v1.5.12")
     assert "lxask-round3-Q4_K_M.gguf" in str(error.value)
-    assert "lxask-round4-Q4_K_M.gguf" in str(error.value)  # what the release lists instead
+    assert "lxask-round4-Q4_K_M.gguf" in str(
+        error.value
+    )  # what the release lists instead
 
 
 def test_unlisted_ignores_programs_wheel_and_licence_files():
     current = {"model": {"embed.gguf": "x"}}
-    assert nix_hashes.unlisted(current, nix_hashes.parse_sums(SUMS)) == ["lxask-round4-Q4_K_M.gguf"]
+    assert nix_hashes.unlisted(current, nix_hashes.parse_sums(SUMS)) == [
+        "lxask-round4-Q4_K_M.gguf"
+    ]
 
 
 def test_main_updates_the_file_then_has_nothing_left_to_do(tmp_path, capsys):
@@ -101,7 +114,9 @@ def test_main_updates_the_file_then_has_nothing_left_to_do(tmp_path, capsys):
     args = ["v1.5.12", "--sums", str(sums), "--file", str(target)]
 
     assert nix_hashes.main([*args, "--check"]) == 1
-    assert json.loads(target.read_text())["release"] == "v1.5.11"  # --check changes nothing
+    assert (
+        json.loads(target.read_text())["release"] == "v1.5.11"
+    )  # --check changes nothing
 
     assert nix_hashes.main(args) == 0
     data = json.loads(target.read_text())
@@ -117,18 +132,29 @@ def test_check_message_keeps_the_tag_and_the_local_sums(tmp_path, capsys):
     sums = tmp_path / "SHA256SUMS"
     sums.write_text(SUMS)
     target = hashes_file(tmp_path)
-    assert nix_hashes.main(["v1.5.12", "--sums", str(sums), "--file", str(target), "--check"]) == 1
+    assert (
+        nix_hashes.main(
+            ["v1.5.12", "--sums", str(sums), "--file", str(target), "--check"]
+        )
+        == 1
+    )
     err = capsys.readouterr().err
-    assert f"run {sys.executable} scripts/update_nix_hashes.py v1.5.12 --sums {sums}" in err
+    assert (
+        f"run {sys.executable} scripts/update_nix_hashes.py v1.5.12 --sums {sums}"
+        in err
+    )
     assert "--check" not in err
 
 
-def test_check_message_omits_the_tag_when_it_came_from_cargo(tmp_path, capsys):
+def test_check_message_omits_the_tag_when_it_came_from_cargo(
+    tmp_path, capsys, monkeypatch
+):
+    monkeypatch.setattr(nix_hashes, "cargo_version", lambda *a, **k: "1.5.11")
+    sums = sums_file(tmp_path)
     target = hashes_file(tmp_path, release="v1.5.9")
-    assert nix_hashes.main(["--sums", str(sums_file(tmp_path)), "--file", str(target), "--check"]) == 1
-    err = capsys.readouterr().err
-    assert f"run {sys.executable} scripts/update_nix_hashes.py --sums" in err
-    assert "v1.5.12" not in err
+    assert nix_hashes.main(["--sums", str(sums), "--file", str(target), "--check"]) == 1
+    suggested = capsys.readouterr().err.split(": run ", 1)[1].strip()
+    assert suggested == f"{sys.executable} scripts/update_nix_hashes.py --sums {sums}"
 
 
 def test_main_rejects_a_tag_that_is_not_a_release_tag(tmp_path):
@@ -145,15 +171,25 @@ def test_cargo_version_reads_the_first_version_line(tmp_path):
 
 
 def test_main_changes_only_the_release_when_the_files_are_the_same(tmp_path):
-    model = {"embed.gguf": nix_hashes.to_sri(OTHER_HEX), "lxask-round4-Q4_K_M.gguf": MODEL_SRI}
+    model = {
+        "embed.gguf": nix_hashes.to_sri(OTHER_HEX),
+        "lxask-round4-Q4_K_M.gguf": MODEL_SRI,
+    }
     target = hashes_file(tmp_path, release="v1.5.11", model=model)
-    assert nix_hashes.main(["v1.5.12", "--sums", str(sums_file(tmp_path)), "--file", str(target)]) == 0
+    assert (
+        nix_hashes.main(
+            ["v1.5.12", "--sums", str(sums_file(tmp_path)), "--file", str(target)]
+        )
+        == 0
+    )
     assert json.loads(target.read_text()) == {"release": "v1.5.12", "model": model}
 
 
 def test_main_mentions_model_files_it_does_not_use(tmp_path, capsys):
     target = hashes_file(tmp_path, model={"embed.gguf": "sha256-old"})
-    nix_hashes.main(["v1.5.12", "--sums", str(sums_file(tmp_path)), "--file", str(target)])
+    nix_hashes.main(
+        ["v1.5.12", "--sums", str(sums_file(tmp_path)), "--file", str(target)]
+    )
     assert "lxask-round4-Q4_K_M.gguf" in capsys.readouterr().err
 
 
@@ -166,7 +202,10 @@ def test_download_returns_the_sums_text(monkeypatch):
 
     monkeypatch.setattr(nix_hashes.urllib.request, "urlopen", fake_urlopen)
     assert nix_hashes.download("v1.5.12") == SUMS
-    assert seen["url"] == "https://github.com/arxhr007/lxask/releases/download/v1.5.12/SHA256SUMS"
+    assert (
+        seen["url"]
+        == "https://github.com/arxhr007/lxask/releases/download/v1.5.12/SHA256SUMS"
+    )
 
 
 def test_download_says_when_the_release_is_not_published(monkeypatch):
