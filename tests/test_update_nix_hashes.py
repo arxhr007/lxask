@@ -113,6 +113,24 @@ def test_main_updates_the_file_then_has_nothing_left_to_do(tmp_path, capsys):
     assert "already up to date" in capsys.readouterr().out
 
 
+def test_check_message_keeps_the_tag_and_the_local_sums(tmp_path, capsys):
+    sums = tmp_path / "SHA256SUMS"
+    sums.write_text(SUMS)
+    target = hashes_file(tmp_path)
+    assert nix_hashes.main(["v1.5.12", "--sums", str(sums), "--file", str(target), "--check"]) == 1
+    err = capsys.readouterr().err
+    assert f"run {sys.executable} scripts/update_nix_hashes.py v1.5.12 --sums {sums}" in err
+    assert "--check" not in err
+
+
+def test_check_message_omits_the_tag_when_it_came_from_cargo(tmp_path, capsys):
+    target = hashes_file(tmp_path, release="v1.5.9")
+    assert nix_hashes.main(["--sums", str(sums_file(tmp_path)), "--file", str(target), "--check"]) == 1
+    err = capsys.readouterr().err
+    assert f"run {sys.executable} scripts/update_nix_hashes.py --sums" in err
+    assert "v1.5.12" not in err
+
+
 def test_main_rejects_a_tag_that_is_not_a_release_tag(tmp_path):
     with pytest.raises(SystemExit, match="not a release tag"):
         nix_hashes.main(["main", "--file", str(hashes_file(tmp_path))])

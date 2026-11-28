@@ -120,7 +120,15 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{args.file.name} is already up to date for {tag}")
         return 0
     if args.check:
-        print(f"{args.file.name} is out of date for {tag}: run scripts/update_nix_hashes.py", file=sys.stderr)
+        cmd = [sys.executable, "scripts/update_nix_hashes.py"]
+        if args.tag:
+            cmd.append(args.tag)
+        if args.sums:
+            cmd.extend(["--sums", str(args.sums)])
+        print(
+            f"{args.file.name} is out of date for {tag}: run {' '.join(cmd)}",
+            file=sys.stderr,
+        )
         return 1
     args.file.write_text(new_text)
     print(f"{args.file.name} updated for {tag}")
