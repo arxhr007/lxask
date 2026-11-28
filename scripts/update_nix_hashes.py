@@ -130,7 +130,7 @@ def main(argv: list[str] | None = None) -> int:
             file=sys.stderr,
         )
         return 1
-    args.file.write_text(new_text)
+    args.file.write_text(new_text, newline="\n")
     print(f"{args.file.name} updated for {tag}")
     return 0
 

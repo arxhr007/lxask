@@ -123,6 +123,7 @@ def test_main_updates_the_file_then_has_nothing_left_to_do(tmp_path, capsys):
     assert data["release"] == "v1.5.12"
     assert data["model"]["lxask-round4-Q4_K_M.gguf"] == MODEL_SRI
     assert target.read_text().endswith("}\n")
+    assert b"\r" not in target.read_bytes()
 
     assert nix_hashes.main([*args, "--check"]) == 0
     assert "already up to date" in capsys.readouterr().out
