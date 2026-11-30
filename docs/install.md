@@ -7,7 +7,8 @@
   later. Alpine and other musl systems are not supported.
 - About 1.1 GB of disk and 1.3 GB of free memory while answering (up to 1.5 GB on
   ARM boards: a Raspberry Pi needs 2 GB of RAM or more).
-- Nothing else: no Python, no compiler, no GPU. After installing, no network.
+- No Python, compiler or GPU for the Linux release binaries. Answers work offline;
+  set `LXASK_UPDATE_CHECK=off` to disable the daily release check as well.
 
 ## Platforms
 
@@ -65,10 +66,10 @@ The script:
    instead of 7 (recommended, the default; without a terminal to ask in, yes);
 6. asks one question to prove it runs.
 
-It needs no root and writes nothing else: no system files, no shell startup files, no
-services. Upgrading from linu also moves `~/.local/share/linu` (below).
-
-If `~/.local/bin` is not on your `PATH`, it says how to add it.
+It needs no root and installs no system files or services. If the binary directory
+is not on your `PATH`, the installer can offer to add it to `~/.profile`. Without a
+terminal it only prints the suggested change. Upgrading from linu also moves
+`~/.local/share/linu` (below).
 
 Running it again upgrades — `lxask --upgrade` does the same thing from inside the
 program (it fetches the newest release's install.sh and runs it). The previous

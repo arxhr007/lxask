@@ -15,6 +15,7 @@ use serde_json::Value;
 
 use crate::config;
 use crate::server;
+use crate::staging::{replace_file, StagingDir};
 
 /// Seconds between checks: at most one a day however often lxask runs.
 const CHECK_EVERY_SECS: u64 = 24 * 3600;
@@ -75,13 +76,10 @@ pub fn notice() -> Option<String> {
 /// not on the next question.
 pub fn run_and_write() {
     let tag = latest_tag().unwrap_or_default();
-    if std::fs::create_dir_all(config::data_home()).is_err() {
-        return;
-    }
-    let tmp = cache_path().with_extension("tmp");
-    if std::fs::write(&tmp, serde_json::json!({"tag": tag, "checked_at": now()}).to_string()).is_ok() {
-        let _ = std::fs::rename(&tmp, cache_path());
-    }
+    let _ = replace_file(&cache_path(), |tmp| {
+        std::fs::write(tmp, serde_json::json!({"tag": tag, "checked_at": now()}).to_string())?;
+        Ok(())
+    });
 }
 
 /// The newest release's tag ("v1.5.6"), asked with the curl install.sh already needs;
@@ -131,10 +129,17 @@ pub fn maybe_spawn_thread() {
 /// SHA256SUMS, keeps unchanged ones and stops a server the old version started.
 /// Its exit status becomes this program's.
 pub fn upgrade() -> u8 {
-    let script = std::env::temp_dir().join(format!("lxask-install-{}.sh", std::process::id()));
+    let stage = match StagingDir::new(&std::env::temp_dir()) {
+        Ok(stage) => stage,
+        Err(error) => {
+            eprintln!("lxask: cannot stage the installer: {error}");
+            return 1;
+        }
+    };
+    let script = stage.path().join("install.sh");
     eprintln!("lxask: downloading the newest release's install.sh");
     match Command::new("curl")
-        .args(["-fsSL", "--max-time", "30", "-o"])
+        .args(["-q", "-fsSL", "--max-time", "30", "-o"])
         .arg(&script)
         .arg(INSTALL_URL)
         .stdin(Stdio::null())
@@ -145,15 +150,12 @@ pub fn upgrade() -> u8 {
             return 1;
         }
         Ok(status) if !status.success() => {
-            let _ = std::fs::remove_file(&script);
             eprintln!("lxask: could not download install.sh ({status})");
             return 1;
         }
         _ => {}
     }
-    let ran = Command::new("sh").arg(&script).status();
-    let _ = std::fs::remove_file(&script);
-    match ran {
+    match Command::new("sh").arg(&script).status() {
         Ok(status) => status.code().unwrap_or(1) as u8,
         Err(error) => {
             eprintln!("lxask: cannot run sh: {error}");

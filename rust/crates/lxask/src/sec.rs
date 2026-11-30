@@ -3,10 +3,10 @@
 //! as lxask. Never executes anything.
 
 use std::cell::RefCell;
-use std::sync::OnceLock;
-use std::io::Write;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::sync::OnceLock;
 
 use lxask_core::answer::{self, Step};
 use lxask_core::prompt::{Doc, Message};
@@ -20,6 +20,7 @@ use lxask_sec::db;
 
 use crate::config;
 use crate::feedback;
+use crate::staging::replace_file;
 
 const USAGE: &str = "usage: lxask sec [-h] [--explain COMMAND ...] [--tool TOOL] [--list-tools] [--category CATEGORY] [--installed] [--missing] \
 [--install] [--rebuild] [--no-rag] [--no-explain] [--command-only] [--no-retry] [--threads THREADS] [question ...]";
@@ -207,42 +208,28 @@ const PACK_URLS: &[&str] = &[
 /// place. The only part of lxask sec that ever touches the network, and only when asked.
 fn install_pack(from: Option<&str>) -> ExitCode {
     let dest = config::sec_pack_path();
-    if let Some(parent) = dest.parent() {
-        let _ = std::fs::create_dir_all(parent);
-    }
-    let tmp = dest.with_extension("download");
-    match from {
-        Some(path) => {
-            if let Err(error) = std::fs::copy(path, &tmp) {
-                eprintln!("lxask sec: cannot copy {path}: {error}");
-                return ExitCode::from(1);
+    let result = replace_file(&dest, |tmp| {
+        match from {
+            Some(path) => {
+                std::fs::copy(path, tmp).map_err(|e| format!("cannot copy {path}: {e}"))?;
             }
+            None if !download_pack(tmp) => return Err("download failed; check the network or use --install --from FILE".into()),
+            None => {}
         }
-        None => {
-            if !download_pack(&tmp) {
-                eprintln!("lxask sec: the download failed from every source; check the network or use --install --from FILE");
-                let _ = std::fs::remove_file(&tmp);
-                return ExitCode::from(1);
-            }
+        let catalogue = Catalogue::load_pack_file(tmp)?;
+        if catalogue.tools.len() < 60 {
+            return Err(format!("invalid catalogue: only {} tools inside", catalogue.tools.len()).into());
         }
-    }
-    match Catalogue::load_pack_file(&tmp) {
-        Ok(catalogue) if catalogue.tools.len() >= 60 => {
-            if let Err(error) = std::fs::rename(&tmp, &dest) {
-                eprintln!("lxask sec: cannot move the pack into place: {error}");
-                return ExitCode::from(1);
-            }
+        Ok(catalogue)
+    });
+    match result {
+        Ok(catalogue) => {
             println!("installed {} ({} tools, {} workflows)", dest.display(), catalogue.tools.len(), catalogue.workflows.len());
             println!("ask away, e.g. lxask sec \"scan my network for open ports\" — the first question builds the index");
             ExitCode::SUCCESS
         }
-        other => {
-            let detail = match other {
-                Ok(catalogue) => format!("only {} tools inside", catalogue.tools.len()),
-                Err(error) => error,
-            };
-            eprintln!("lxask sec: the downloaded file is not a valid catalogue ({detail}); not installing it");
-            let _ = std::fs::remove_file(&tmp);
+        Err(error) => {
+            eprintln!("lxask sec: did not install {}: {error}", dest.display());
             ExitCode::from(1)
         }
     }
@@ -348,13 +335,28 @@ fn rebuild_index() -> ExitCode {
 }
 
 fn build_index(path: &Path, catalogue: &Catalogue) -> Result<(), Error> {
-    let embed_path = config::embed_model_path();
-    if embed_path.exists() {
-        let mut embedder = Embedder::load(&embed_path, None)?;
-        let mut embed = |texts: &[String]| embedder.embed(texts);
-        db::build(path, catalogue, Some(&mut embed))
-    } else {
-        db::build(path, catalogue, None)
+    replace_file(path, |tmp| {
+        let embed_path = config::embed_model_path();
+        if embed_path.exists() {
+            let mut embedder = Embedder::load(&embed_path, None)?;
+            let mut embed = |texts: &[String]| embedder.embed(texts);
+            db::build(tmp, catalogue, Some(&mut embed))
+        } else {
+            db::build(tmp, catalogue, None)
+        }
+    })
+}
+
+/// Closing a pager early is not an error; other output failures still matter.
+fn display(render: impl FnOnce(&mut dyn Write) -> io::Result<()>) -> ExitCode {
+    let mut stdout = io::stdout().lock();
+    match render(&mut stdout).and_then(|()| stdout.flush()) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) if error.kind() == io::ErrorKind::BrokenPipe => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("lxask sec: cannot write output: {error}");
+            ExitCode::FAILURE
+        }
     }
 }
 
@@ -376,22 +378,21 @@ fn list_tools(args: &SecArgs) -> ExitCode {
         }
         None => catalogue.categories(),
     };
-    for category in categories {
-        println!("{category}:");
-        for tool in catalogue.category(&category) {
-            let installed = environment.is_installed(&tool.binary);
-            if args.installed_only && !installed {
-                continue;
+    display(|out| {
+        for category in categories {
+            writeln!(out, "{category}:")?;
+            for tool in catalogue.category(&category) {
+                let installed = environment.is_installed(&tool.binary);
+                if args.installed_only && !installed || args.missing_only && installed {
+                    continue;
+                }
+                let mark = if installed { "installed" } else { "not installed" };
+                writeln!(out, "  {:<16} [{}] {}", tool.binary, mark, first_sentence(&tool.description))?;
             }
-            if args.missing_only && installed {
-                continue;
-            }
-            let mark = if installed { "installed" } else { "not installed" };
-            println!("  {:<16} [{}] {}", tool.binary, mark, first_sentence(&tool.description));
+            writeln!(out)?;
         }
-        println!();
-    }
-    ExitCode::SUCCESS
+        Ok(())
+    })
 }
 
 fn first_sentence(text: &str) -> &str {
@@ -415,53 +416,53 @@ fn show_tool(name: &str) -> ExitCode {
         eprintln!("lxask sec: no tool called {name} in the catalogue (lxask sec --list-tools shows what there is)");
         return ExitCode::from(2);
     };
-    print_tool(tool, &detect::detect(catalogue));
-    ExitCode::SUCCESS
+    display(|out| print_tool(out, tool, &detect::detect(catalogue)))
 }
 
-fn print_tool(tool: &Tool, environment: &Environment) {
-    println!("{} — {}", tool.name, tool.description);
-    println!("category: {}", tool.category);
+fn print_tool(out: &mut dyn Write, tool: &Tool, environment: &Environment) -> io::Result<()> {
+    writeln!(out, "{} — {}", tool.name, tool.description)?;
+    writeln!(out, "category: {}", tool.category)?;
     let installed = environment.is_installed(&tool.binary);
     if installed {
-        println!("status: installed");
+        writeln!(out, "status: installed")?;
     } else if let Some(hint) = environment.install_hint(tool) {
-        println!("status: not installed — install with: {hint}");
+        writeln!(out, "status: not installed — install with: {hint}")?;
     } else {
-        println!("status: not installed — no package name known for this distribution");
+        writeln!(out, "status: not installed — no package name known for this distribution")?;
     }
     if !tool.args.is_empty() {
-        println!("\nkey flags:");
+        writeln!(out, "\nkey flags:")?;
         for arg in tool.args.iter().take(20) {
             let flags: Vec<String> = arg.flags.iter().filter(|flag| flag.starts_with('-')).cloned().collect();
             if !flags.is_empty() {
-                println!("  {:<24} {}", flags.join(", "), arg.text);
+                writeln!(out, "  {:<24} {}", flags.join(", "), arg.text)?;
             }
         }
     }
     if !tool.examples.is_empty() {
-        println!("\nexamples:");
+        writeln!(out, "\nexamples:")?;
         for example in &tool.examples {
-            println!("  {}", example.cmd);
-            println!("    — {}", example.title);
+            writeln!(out, "  {}", example.cmd)?;
+            writeln!(out, "    — {}", example.title)?;
             if let Some(notes) = &example.notes {
-                println!("    ({notes})");
+                writeln!(out, "    ({notes})")?;
             }
         }
     }
     if !tool.errors.is_empty() {
-        println!("\ncommon errors:");
+        writeln!(out, "\ncommon errors:")?;
         for error in &tool.errors {
-            println!("  \"{}\"", error.error);
-            println!("    → {}", error.solution);
+            writeln!(out, "  \"{}\"", error.error)?;
+            writeln!(out, "    → {}", error.solution)?;
         }
     }
     if !tool.related.is_empty() {
-        println!("\nrelated tools: {}", tool.related.join(", "));
+        writeln!(out, "\nrelated tools: {}", tool.related.join(", "))?;
     }
     if !tool.refs.is_empty() {
-        println!("documentation: {}", tool.refs.join("  "));
+        writeln!(out, "documentation: {}", tool.refs.join("  "))?;
     }
+    Ok(())
 }
 
 /// `lxask sec --explain`: check and describe a command from the secask catalogue alone.

@@ -44,7 +44,7 @@ $ du -h --max-depth=1 . | sort -hr
 - ✅ **Checks its own work.** Commands are checked against the man pages and tldr and parsed for shell syntax, then — where there is enough to go wrong — looked at once more against the docs they were written from. The checks flag undocumented parts and known mistakes; passing them does not prove a command will work or do what you meant ([what it can't tell you](docs/how-it-works.md#what-the-check-cannot-tell-you)).
 - ⌨️ **Right on your prompt.** Type what you want, press **Ctrl+G**, and the line becomes the command.
 - 💾 **Runs on very little RAM.** About 1.3 GB at its peak, measured while answering questions.
-- 🛡️ **A cybersecurity version, if you want it.** `lxask sec` answers security tooling questions from a curated 177-tool catalogue — same offline model, an optional one-megabyte `lxask sec --install` away.
+- 🛡️ **A cybersecurity version, if you want it.** `lxask sec` uses the same offline model. `lxask sec --install` adds about 310 KiB of tool documentation, not the tools themselves.
 
 ## Quick start
 
@@ -114,7 +114,7 @@ from its own curated documentation of 177 Kali/Parrot-era tools, detects which o
 your machine actually has, explains flags, and never runs anything.
 
 The security knowledge is **not** part of lxask — not everyone installing a command
-assistant wants offensive tooling along with it. It is a one-megabyte download, once,
+assistant wants security documentation along with it. It is a separate download, once,
 for the people who do:
 
 ```sh
@@ -261,4 +261,3 @@ Ubuntu installation, each under its own licence. Commands are also checked again
 man pages installed on your machine, where it has them.
 
 Details for each part: [NOTICE](NOTICE).
-

@@ -22,7 +22,7 @@ set -eu
 
 # LINU_*: the same settings as named up to 0.8, when lxask was called linu
 REPO=${LXASK_REPO:-${LINU_REPO:-arxhr007/lxask}}
-TAG=${LXASK_TAG:-${LINU_TAG:-v1.5.11}}  # release_files.sh checks this is the version released
+TAG=${LXASK_TAG:-${LINU_TAG:-v1.5.12}}  # release_files.sh checks this is the version released
 DATA=${LXASK_HOME:-${LINU_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/lxask}}
 BIN=${LXASK_BIN:-${LINU_BIN:-$HOME/.local/bin}}
 FROM=""
@@ -292,14 +292,17 @@ fi
 fetch SHA256SUMS
 [ -f "$STAGE/SHA256SUMS" ] || die "the release has no SHA256SUMS"
 listed_sum() {  # listed_sum NAME: its checksum in SHA256SUMS ("*NAME" is binary mode)
-    awk -v name="$1" '{ file = $2; sub(/^\*/, "", file) } file == name { print $1; exit }' "$STAGE/SHA256SUMS"
+    awk -v name="$1" 'NF == 2 && length($1) == 64 && $1 !~ /[^[:xdigit:]]/ {
+        file = $2; sub(/^\*/, "", file); if (file == name) { print tolower($1); exit }
+    }' "$STAGE/SHA256SUMS"
 }
 listed() {  # listed PATTERN: the first file in SHA256SUMS whose name matches
     awk '{ file = $2; sub(/^\*/, "", file); print file }' "$STAGE/SHA256SUMS" | grep -x -E "$1" | head -n 1
 }
-MODEL=$(listed 'lxask-.*\.gguf')
-RESTRICT=$(listed 'restrict-.*\.gguf')
-PRECISION=$(listed 'precision-.*\.gguf')
+MODEL=$(listed 'lxask-[[:alnum:]_.+-]+\.gguf')
+RESTRICT=$(listed 'restrict-[[:alnum:]_.+-]+\.gguf')
+PRECISION=$(listed 'precision-[[:alnum:]_.+-]+\.gguf')
+[ -n "$MODEL" ] || die "SHA256SUMS does not list a lxask-*.gguf model"
 EXTRA="$(listed LICENSE) $(listed NOTICE)"  # releases before 0.8.1 have neither
 
 # An upgrade often keeps the model (940 MB) and changes only the program and the index.
@@ -341,23 +344,25 @@ if [ "$METHOD" != copy ]; then
         say "downloading $REPO $TAG$via (about 1.1 GB)"
     fi
 fi
-# shellcheck disable=SC2086  # NEED is a list of file names, which have no spaces
-fetch $NEED
+# Verify exactly the files being installed. --ignore-missing on the full manifest
+# would accept a required file with no checksum if some other file matched.
+# shellcheck disable=SC2086  # selected release basenames contain no whitespace or globs
+set -- $NEED
+for name do
+    sum=$(listed_sum "$name")
+    [ -n "$sum" ] || die "SHA256SUMS has no checksum for $name"
+    printf '%s  %s\n' "$sum" "$name"
+done > "$STAGE/required.sums"
+fetch "$@"
 say "checking checksums"
-(cd "$STAGE" && sha256 -c --quiet --ignore-missing SHA256SUMS) || die "checksum mismatch: the download is damaged, run again"
+if [ "$#" -gt 0 ]; then
+    (cd "$STAGE" && sha256 -c required.sums >/dev/null) || die "checksum mismatch: the download is damaged or incomplete"
+fi
 
 if [ -n "$LOCAL" ]; then
     # Built here, so the release's SHA256SUMS cannot list it; copied in after the check.
     cp "$LOCAL" "$STAGE/$PROGRAM"
-    LISTED=$MODEL
-else
-    LISTED="$PROGRAM $MODEL"
 fi
-[ -n "$MODEL" ] && present "$MODEL" && [ -f "$STAGE/$PROGRAM" ] && present embed.gguf && present docs.sqlite \
-    || die "the release lacks one of: $PROGRAM, lxask-*.gguf, embed.gguf, docs.sqlite"
-for name in $LISTED; do
-    (cd "$STAGE" && grep -q " $name\$" SHA256SUMS) || die "SHA256SUMS does not list $name"
-done
 chmod 755 "$STAGE/$PROGRAM"
 "$STAGE/$PROGRAM" --version >/dev/null 2>&1 || die "$PROGRAM does not run here (glibc 2.28 or newer needed)"
 
@@ -369,14 +374,22 @@ for name in embed.gguf docs.sqlite; do
     fi
     mv "$STAGE/$name" "$DATA/$name"
 done
-kept "$MODEL" || mv "$STAGE/$MODEL" "$DATA/models/$MODEL"
-PREVIOUS=$(readlink -f "$DATA/model.gguf" 2>/dev/null || true)
-if [ -n "$PREVIOUS" ] && [ "$PREVIOUS" != "$(readlink -f "$DATA/models/$MODEL")" ] && same "$PREVIOUS" "$DATA/models/$MODEL"; then
-    rm -f "$PREVIOUS"  # the same model under its old name (linu-*.gguf): no second copy
-elif [ -L "$DATA/model.gguf" ] && [ "$PREVIOUS" != "$(readlink -f "$DATA/models/$MODEL")" ]; then
-    ln -sfn "$PREVIOUS" "$DATA/model.gguf.previous"
-elif [ -f "$DATA/model.gguf" ] && [ ! -L "$DATA/model.gguf" ]; then
-    mv "$DATA/model.gguf" "$DATA/model.gguf.previous"
+if ! kept "$MODEL"; then
+    if [ "$DATA/model.gguf" -ef "$DATA/models/$MODEL" ]; then
+        # A release can change the contents without renaming the model. A backup
+        # symlink to that filename would point at the new weights after the move.
+        ln -L "$DATA/model.gguf" "$STAGE/model.previous" 2>/dev/null || cp "$DATA/model.gguf" "$STAGE/model.previous"
+        mv -f "$STAGE/model.previous" "$DATA/model.gguf.previous"
+    fi
+    mv "$STAGE/$MODEL" "$DATA/models/$MODEL"
+fi
+legacy="$DATA/models/linu-${MODEL#lxask-}"
+if [ -L "$DATA/model.gguf" ] && [ ! -L "$DATA/models" ] && [ ! -L "$legacy" ] &&
+    [ "$DATA/model.gguf" -ef "$legacy" ] && same "$legacy" "$DATA/models/$MODEL"; then
+    # Only deduplicate the installer's legacy filename, never a user's symlink target.
+    rm -f "$legacy"
+elif [ -f "$DATA/model.gguf" ] && ! [ "$DATA/model.gguf" -ef "$DATA/models/$MODEL" ]; then
+    mv -f "$DATA/model.gguf" "$DATA/model.gguf.previous"
 fi
 ln -sfn "$DATA/models/$MODEL" "$DATA/model.gguf"
 # The adapters are made for this model: ones from an older release would not fit it.

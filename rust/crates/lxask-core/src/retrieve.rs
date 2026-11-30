@@ -141,9 +141,16 @@ impl Vectors {
         let (rowids, vectors, dim): (Vec<u8>, Vec<u8>, i64) = con
             .query_row("SELECT rowids, vectors, dim FROM embeddings LIMIT 1", [], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
             .ok()?; // index built without embeddings
+        // The matrix is optional. A stale or incomplete blob must not make the
+        // otherwise usable full-text index panic during ranking.
+        let dim = usize::try_from(dim).ok()?;
+        if dim == 0 || rowids.is_empty() || rowids.len() % 4 != 0
+            || (rowids.len() / 4).checked_mul(dim)?.checked_mul(2)? != vectors.len()
+        {
+            return None;
+        }
         let rowids: Vec<i64> = rowids.chunks_exact(4).map(|b| i32::from_le_bytes([b[0], b[1], b[2], b[3]]) as i64).collect();
         let matrix: Vec<f32> = vectors.chunks_exact(2).map(|b| half::f16::from_le_bytes([b[0], b[1]]).to_f32()).collect();
-        let dim = dim as usize;
 
         let mut entries: HashMap<i64, (String, String)> = HashMap::new();
         let mut statement = con.prepare("SELECT rowid, cmd, source FROM docs WHERE source != 'man'").ok()?;
@@ -158,7 +165,7 @@ impl Vectors {
             priors.insert(cmd, prior);
         }
 
-        let cmds: Vec<String> = rowids.iter().map(|rowid| entries[rowid].0.clone()).collect();
+        let cmds: Vec<String> = rowids.iter().map(|id| Some(entries.get(id)?.0.clone())).collect::<Option<_>>()?;
         // numpy: float32 priors, and float32 arithmetic with the weights
         let prior: Vec<f32> = cmds.iter().map(|cmd| priors.get(cmd).copied().unwrap_or(1.0) as f32).collect();
         let bonus = prior.iter().map(|p| PRIOR_WEIGHT as f32 * (p - 1.0)).collect();
@@ -210,6 +217,9 @@ impl Retriever {
 
     /// The `n` commands whose documentation best matches the question.
     pub fn commands(&mut self, question: &str, n: usize) -> Result<Vec<String>, Error> {
+        if n == 0 {
+            return Ok(Vec::new());
+        }
         if self.vectors.is_some() {
             if py::strip(question).is_empty() {
                 return Ok(Vec::new());
@@ -230,6 +240,9 @@ impl Retriever {
 
     /// Examples for the `n_cmds` best commands: `top` for the best one, `per_cmd` for each other.
     pub fn search(&mut self, question: &str, n_cmds: usize, top: usize, per_cmd: usize) -> Result<Vec<Doc>, Error> {
+        if n_cmds == 0 {
+            return Ok(Vec::new());
+        }
         if self.vectors.is_some() {
             if py::strip(question).is_empty() {
                 return Ok(Vec::new());
@@ -331,14 +344,14 @@ impl Retriever {
             let (rowid, fields) = row?;
             found.insert(rowid, fields);
         }
-        Ok(picks
+        picks
             .iter()
             .zip(&rowids)
             .map(|(&i, rowid)| {
-                let (cmd, title, body, source) = found[rowid].clone();
-                Doc { cmd, title, body, source, score: -(similarities[i] as f64) }
+                let (cmd, title, body, source) = found.get(rowid).ok_or("documentation changed during search; reopen the index")?.clone();
+                Ok(Doc { cmd, title, body, source, score: -(similarities[i] as f64) })
             })
-            .collect())
+            .collect()
     }
 
     // keyword search

@@ -1,4 +1,5 @@
 import re
+import sqlite3
 import zlib
 
 import numpy as np
@@ -156,3 +157,44 @@ def test_semantic_search_uses_summary_for_commands_without_examples(semantic):
 def test_semantic_blank_question_returns_nothing(semantic):
     assert semantic.commands("  ") == []
     assert semantic.search("  ") == []
+
+
+@pytest.mark.parametrize("update", [
+    "dim = 0",
+    "dim = -1",
+    "vectors = substr(vectors, 1, length(vectors) - 1)",
+    "rowids = substr(rowids, 1, length(rowids) - 1)",
+    "rowids = zeroblob(length(rowids))",
+])
+def test_damaged_optional_embeddings_fall_back_to_keyword_search(tmp_path, update):
+    db = tmp_path / "docs.sqlite"
+    build_index(db, ROWS, PRIORS)
+    add_embeddings(db, fake_embed, "fake")
+    with sqlite3.connect(db) as conn:
+        conn.execute(f"UPDATE embeddings SET {update}")
+    r = Retriever(db, embed=fake_embed)
+    try:
+        assert not r.semantic
+        assert r.commands("extract an archive")[0] == "tar"
+    finally:
+        r.close()
+
+
+def test_zero_commands_means_no_results_in_both_search_modes(retriever, semantic):
+    for r in (retriever, semantic):
+        assert r.commands("extract an archive", n=0) == []
+        assert r.search("extract an archive", n_cmds=0) == []
+
+
+def test_missing_doc_during_search_reports_error_instead_of_panicking(tmp_path):
+    db = tmp_path / "docs.sqlite"
+    build_index(db, ROWS, PRIORS)
+    add_embeddings(db, fake_embed, "fake")
+    r = Retriever(db, embed=fake_embed)
+    try:
+        with sqlite3.connect(db) as conn:
+            conn.execute("DELETE FROM docs WHERE cmd = 'tar'")
+        with pytest.raises(RuntimeError, match="reopen the index"):
+            r.search("extract an archive", n_cmds=1)
+    finally:
+        r.close()
