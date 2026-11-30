@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/lxask-core", "crates/lxask-llm", "crates/lxask", "crates/lxask-py", "crates/lxask-sec"]
 
 [workspace.package]
-version = "1.5.12"
+version = "1.5.13"
 edition = "2021"
 license = "MIT"
 authors = ["Aaron Thomas (arxhr007)"]
