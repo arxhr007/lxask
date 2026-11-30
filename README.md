@@ -7,7 +7,8 @@
 <p align="center">
   <b>Forgot the command? Just ask.</b><br>
   A Linux command assistant that runs on your own machine:<br>
-  no Ollama, no Docker, no root, no API key, no cloud, no account.
+  no Ollama, no Docker, no root, no API key, no cloud, no account.<br>
+  With an optional offline cybersecurity version — <b>lxask sec</b>, a curated 177-tool security catalogue, one <code>--install</code> away.
 </p>
 
 <p align="center">
@@ -15,6 +16,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-blue" alt="MIT licence"></a>
   <a href="docs/install.md#platforms"><img src="https://img.shields.io/badge/linux-x86__64%20%7C%20arm64-lightgrey" alt="Linux x86_64 and arm64"></a>
   <img src="https://img.shields.io/badge/after%20install-no%20network-brightgreen" alt="no network after installing">
+  <img src="https://img.shields.io/badge/cybersecurity-lxask%20sec%20(opt--in)-red" alt="optional cybersecurity assistant: lxask sec">
   <a href="https://huggingface.co/arxhr007/lxask"><img src="https://img.shields.io/badge/%F0%9F%A4%97-model%20on%20Hugging%20Face-yellow" alt="model on Hugging Face"></a>
 </p>
 
@@ -103,7 +105,7 @@ release checksums first.
 Already downloaded the files? `sh install.sh --from DIR` does steps 2 and 3 from that
 folder, without the network.
 
-## SecAsk: cybersecurity questions
+## SecAsk: cybersecurity version
 
 `lxask sec` is an offline assistant for security tooling — scanning, web testing, password
 auditing, reverse engineering, forensics, network analysis, wireless, OSINT. It answers
