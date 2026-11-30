@@ -44,6 +44,7 @@ $ du -h --max-depth=1 . | sort -hr
 - ✅ **Checks its own work.** Commands are checked against the man pages and tldr and parsed for shell syntax, then — where there is enough to go wrong — looked at once more against the docs they were written from. The checks flag undocumented parts and known mistakes; passing them does not prove a command will work or do what you meant ([what it can't tell you](docs/how-it-works.md#what-the-check-cannot-tell-you)).
 - ⌨️ **Right on your prompt.** Type what you want, press **Ctrl+G**, and the line becomes the command.
 - 💾 **Runs on very little RAM.** About 1.3 GB at its peak, measured while answering questions.
+- 🛡️ **A cybersecurity version, if you want it.** `lxask sec` answers security tooling questions from a curated 177-tool catalogue — same offline model, an optional one-megabyte `lxask sec --install` away.
 
 ## Quick start
 
