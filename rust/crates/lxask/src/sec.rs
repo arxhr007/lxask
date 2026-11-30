@@ -3,6 +3,7 @@
 //! as lxask. Never executes anything.
 
 use std::cell::RefCell;
+use std::sync::OnceLock;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -13,7 +14,7 @@ use lxask_core::retrieve::{Embed, Retriever, N_COMMANDS, OTHER_EXAMPLES, TOP_EXA
 use lxask_core::validate::{load_catalog, Catalog};
 use lxask_core::Error;
 use lxask_llm::{Embedder, Llm};
-use lxask_sec::catalogue::{catalogue, Tool};
+use lxask_sec::catalogue::{Catalogue, Tool};
 use lxask_sec::detect::{self, Environment};
 use lxask_sec::db;
 
@@ -21,7 +22,7 @@ use crate::config;
 use crate::feedback;
 
 const USAGE: &str = "usage: lxask sec [-h] [--explain COMMAND ...] [--tool TOOL] [--list-tools] [--category CATEGORY] [--installed] [--missing] \
-[--rebuild] [--no-rag] [--no-explain] [--command-only] [--no-retry] [--threads THREADS] [question ...]";
+[--install] [--rebuild] [--no-rag] [--no-explain] [--command-only] [--no-retry] [--threads THREADS] [question ...]";
 
 const HELP: &str = "\
 Ask how to do something with security tools: scanning, analysis, forensics, reversing,
@@ -40,7 +41,9 @@ options:
                      forensics, network, wireless, exploit, osint, support)
   --installed        with --list-tools/--category: only tools found on this machine
   --missing          with --list-tools/--category: only tools not found on this machine
-  --rebuild          rebuild the security documentation index from the bundled catalogue
+  --install          download the security tool knowledge (secask-pack.json); needed once
+                     before anything else works. --install --from FILE uses a local file
+  --rebuild          rebuild the security documentation index from the installed catalogue
   --batch            answer JSON lines of questions from stdin, for evaluation
   --no-rag           answer without retrieved notes
   --no-explain       print the commands without what each part does
@@ -49,7 +52,7 @@ options:
   --threads THREADS  CPU threads (default: half the logical cores)
 
 Answers use the security adapter security.gguf when it is installed, and the base model
-otherwise. Commands are checked against the bundled documentation; what cannot be
+otherwise. Commands are checked against the installed documentation; what cannot be
 confirmed is said so. Test only systems you own or are authorized to test.";
 
 struct SecArgs {
@@ -61,6 +64,8 @@ struct SecArgs {
     installed_only: bool,
     missing_only: bool,
     rebuild: bool,
+    install: bool,
+    from: Option<String>,
     batch: bool,
     no_rag: bool,
     no_explain: bool,
@@ -73,7 +78,7 @@ impl Default for SecArgs {
     fn default() -> SecArgs {
         SecArgs {
             question: Vec::new(), explain: Vec::new(), tool: None, list_tools: false, category: None,
-            installed_only: false, missing_only: false, rebuild: false, batch: false,
+            installed_only: false, missing_only: false, rebuild: false, install: false, from: None, batch: false,
             no_rag: false, no_explain: false, command_only: false, no_retry: false, threads: None,
         }
     }
@@ -120,6 +125,8 @@ fn parse(argv: &[String]) -> Parsed {
             "--installed" => args.installed_only = true,
             "--missing" => args.missing_only = true,
             "--rebuild" => args.rebuild = true,
+            "--install" => args.install = true,
+            "--from" => args.from = Some(value!("--from")),
             "--batch" => args.batch = true,
             "--no-rag" => args.no_rag = true,
             "--no-explain" => args.no_explain = true,
@@ -163,6 +170,9 @@ pub fn run(argv: &[String]) -> ExitCode {
         Parsed::Run(args) => args,
         Parsed::Exit(code) => return code,
     };
+    if args.install {
+        return install_pack(args.from.as_deref());
+    }
     if args.rebuild {
         return rebuild_index();
     }
@@ -179,6 +189,91 @@ pub fn run(argv: &[String]) -> ExitCode {
         return batch(&args);
     }
     ask(&args)
+}
+
+/// The installed catalogue, parsed once. None when the pack was never downloaded.
+fn catalogue() -> Option<&'static Catalogue> {
+    static CATALOGUE: OnceLock<Option<Catalogue>> = OnceLock::new();
+    CATALOGUE.get_or_init(|| Catalogue::load_pack_file(&config::sec_pack_path()).ok()).as_ref()
+}
+
+/// Where the pack comes from: the newest release's asset, then the repository itself.
+const PACK_URLS: &[&str] = &[
+    "https://github.com/arxhr007/lxask/releases/latest/download/secask-pack.json",
+    "https://raw.githubusercontent.com/arxhr007/lxask/main/secask/secask-pack.json",
+];
+
+/// `lxask sec --install`: fetch the security tool knowledge, validate it, move it into
+/// place. The only part of lxask sec that ever touches the network, and only when asked.
+fn install_pack(from: Option<&str>) -> ExitCode {
+    let dest = config::sec_pack_path();
+    if let Some(parent) = dest.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let tmp = dest.with_extension("download");
+    match from {
+        Some(path) => {
+            if let Err(error) = std::fs::copy(path, &tmp) {
+                eprintln!("lxask sec: cannot copy {path}: {error}");
+                return ExitCode::from(1);
+            }
+        }
+        None => {
+            if !download_pack(&tmp) {
+                eprintln!("lxask sec: the download failed from every source; check the network or use --install --from FILE");
+                let _ = std::fs::remove_file(&tmp);
+                return ExitCode::from(1);
+            }
+        }
+    }
+    match Catalogue::load_pack_file(&tmp) {
+        Ok(catalogue) if catalogue.tools.len() >= 60 => {
+            if let Err(error) = std::fs::rename(&tmp, &dest) {
+                eprintln!("lxask sec: cannot move the pack into place: {error}");
+                return ExitCode::from(1);
+            }
+            println!("installed {} ({} tools, {} workflows)", dest.display(), catalogue.tools.len(), catalogue.workflows.len());
+            println!("ask away, e.g. lxask sec \"scan my network for open ports\" — the first question builds the index");
+            ExitCode::SUCCESS
+        }
+        other => {
+            let detail = match other {
+                Ok(catalogue) => format!("only {} tools inside", catalogue.tools.len()),
+                Err(error) => error,
+            };
+            eprintln!("lxask sec: the downloaded file is not a valid catalogue ({detail}); not installing it");
+            let _ = std::fs::remove_file(&tmp);
+            ExitCode::from(1)
+        }
+    }
+}
+
+/// curl, then wget, trying each source in order. True when something landed in `dest`.
+fn download_pack(dest: &Path) -> bool {
+    for url in PACK_URLS {
+        eprintln!("lxask sec: downloading {url}");
+        let curled = std::process::Command::new("curl")
+            .args(["-fSL", "--connect-timeout", "15", "-o"])
+            .arg(dest)
+            .arg(url)
+            .status()
+            .map(|status| status.success())
+            .unwrap_or(false);
+        if curled {
+            return true;
+        }
+        let wgetted = std::process::Command::new("wget")
+            .args(["-q", "-O"])
+            .arg(dest)
+            .arg(url)
+            .status()
+            .map(|status| status.success())
+            .unwrap_or(false);
+        if wgetted {
+            return true;
+        }
+    }
+    false
 }
 
 /// `lxask sec --batch`: {"q": ...} lines on stdin, {"q", "command"} lines on stdout, for
@@ -222,18 +317,25 @@ fn batch(args: &SecArgs) -> ExitCode {
 /// Build or rebuild secask.sqlite. Embedding makes retrieval semantic; without the encoder
 /// (unlikely: it ships with lxask) the index falls back to full-text search.
 fn ensure_index() -> Result<PathBuf, Error> {
+    let Some(catalogue) = catalogue() else {
+        return Err("the security tool knowledge is not installed — it is an optional download: lxask sec --install".into());
+    };
     let path = config::sec_index_path();
-    if !db::needs_build(&path) {
+    if !db::needs_build(&path, catalogue.hash()) {
         return Ok(path);
     }
     eprintln!("lxask sec: building the security documentation index (first use only)");
-    build_index(&path)?;
+    build_index(&path, catalogue)?;
     Ok(path)
 }
 
 fn rebuild_index() -> ExitCode {
+    let Some(catalogue) = catalogue() else {
+        eprintln!("lxask sec: nothing to rebuild from — install the catalogue first: lxask sec --install");
+        return ExitCode::from(2);
+    };
     let path = config::sec_index_path();
-    match build_index(&path) {
+    match build_index(&path, catalogue) {
         Ok(()) => {
             println!("rebuilt {}", path.display());
             ExitCode::SUCCESS
@@ -245,21 +347,24 @@ fn rebuild_index() -> ExitCode {
     }
 }
 
-fn build_index(path: &Path) -> Result<(), Error> {
+fn build_index(path: &Path, catalogue: &Catalogue) -> Result<(), Error> {
     let embed_path = config::embed_model_path();
     if embed_path.exists() {
         let mut embedder = Embedder::load(&embed_path, None)?;
         let mut embed = |texts: &[String]| embedder.embed(texts);
-        db::build(path, Some(&mut embed))
+        db::build(path, catalogue, Some(&mut embed))
     } else {
-        db::build(path, None)
+        db::build(path, catalogue, None)
     }
 }
 
 /// `--list-tools` / `--category`: the catalogue with what is installed here.
 fn list_tools(args: &SecArgs) -> ExitCode {
-    let catalogue = catalogue();
-    let environment = detect::detect();
+    let Some(catalogue) = catalogue() else {
+        eprintln!("lxask sec: the security tool knowledge is not installed — lxask sec --install");
+        return ExitCode::from(2);
+    };
+    let environment = detect::detect(catalogue);
     let categories = match args.category.as_deref() {
         Some(category) => {
             if catalogue.categories().iter().any(|c| c == category) {
@@ -298,7 +403,10 @@ fn first_sentence(text: &str) -> &str {
 
 /// `--tool`: everything the catalogue knows about one tool.
 fn show_tool(name: &str) -> ExitCode {
-    let catalogue = catalogue();
+    let Some(catalogue) = catalogue() else {
+        eprintln!("lxask sec: the security tool knowledge is not installed — lxask sec --install");
+        return ExitCode::from(2);
+    };
     let tool = catalogue
         .tools
         .iter()
@@ -307,7 +415,7 @@ fn show_tool(name: &str) -> ExitCode {
         eprintln!("lxask sec: no tool called {name} in the catalogue (lxask sec --list-tools shows what there is)");
         return ExitCode::from(2);
     };
-    print_tool(tool, &detect::detect());
+    print_tool(tool, &detect::detect(catalogue));
     ExitCode::SUCCESS
 }
 
@@ -405,7 +513,7 @@ impl SecLoaded {
             None
         };
         let retriever = Some(Retriever::new(index, embed, true)?);
-        let environment = detect::detect();
+        let environment = catalogue().map(detect::detect).unwrap_or_default();
         let weights = loading.join().map_err(|_| "loading the model failed")??;
         let llm = Llm::with_model(weights, 2048, threads)?;
         if lxask_core::setting("TIMING").is_some() {
@@ -460,8 +568,7 @@ fn annotate(docs: &mut Vec<Doc>, environment: &Environment) {
 }
 
 /// Which catalogue tools a generated command line uses.
-fn tools_in(command: &str) -> Vec<&'static Tool> {
-    let catalogue = catalogue();
+fn tools_in<'a>(command: &str, catalogue: &'a Catalogue) -> Vec<&'a Tool> {
     let mut used = Vec::new();
     for tool in catalogue.tools.iter() {
         let binary = &tool.binary;
@@ -523,7 +630,7 @@ fn ask(args: &SecArgs) -> ExitCode {
 
     let mut notes = Vec::new();
     for step in &steps {
-        for tool in tools_in(&step.command) {
+        for tool in tools_in(&step.command, catalogue().expect("ask always has the catalogue")) {
             if !loaded.environment.is_installed(&tool.binary) {
                 if let Some(hint) = loaded.environment.install_hint(tool) {
                     notes.push(format!("{} is not installed here — install it with: {hint}", tool.binary));
@@ -567,6 +674,14 @@ fn args_model() -> PathBuf {
 mod tests {
     use super::*;
 
+    fn test_catalogue() -> &'static Catalogue {
+        static CATALOGUE: OnceLock<Catalogue> = OnceLock::new();
+        CATALOGUE.get_or_init(|| {
+            Catalogue::load_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../secask/tools").as_path())
+                .expect("repository secask tool files are valid")
+        })
+    }
+
     fn args(argv: &[&str]) -> SecArgs {
         let argv: Vec<String> = argv.iter().map(|s| s.to_string()).collect();
         match parse(&argv) {
@@ -598,11 +713,12 @@ mod tests {
 
     #[test]
     fn tools_in_finds_piped_and_plain_uses() {
-        let tools = tools_in("nmap -sV 10.0.0.5");
+        let catalogue = test_catalogue();
+        let tools = tools_in("nmap -sV 10.0.0.5", catalogue);
         assert!(tools.iter().any(|t| t.binary == "nmap"));
-        let tools = tools_in("subfinder -d x -silent | httpx -silent");
+        let tools = tools_in("subfinder -d x -silent | httpx -silent", catalogue);
         assert!(tools.iter().any(|t| t.binary == "httpx"));
-        assert!(tools_in("cat file.txt").iter().all(|t| t.binary != "nmap"));
+        assert!(tools_in("cat file.txt", catalogue).iter().all(|t| t.binary != "nmap"));
     }
 
     #[test]

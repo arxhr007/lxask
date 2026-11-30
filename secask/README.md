@@ -15,7 +15,10 @@ lxask sec --list-tools --category forensics
 
 ## How it works
 
-- The **catalogue** (`tools/*.json`) is embedded into the binary at compile time.
+- The **catalogue** (`tools/*.json`) is an optional download, not part of lxask:
+  `lxask sec --install` fetches secask-pack.json (scripts/secask_pack.py regenerates it
+  from this directory, and releases carry it as an asset). Everything else in lxask sec
+  prints the install hint until it is there.
 - On first use, lxask builds `~/.local/share/lxask/secask.sqlite` from it: FTS5 full-text
   tables, embeddings for semantic search, and the validation catalogue. Rebuild with
   `lxask sec --rebuild`; it also rebuilds itself when the catalogue changes.

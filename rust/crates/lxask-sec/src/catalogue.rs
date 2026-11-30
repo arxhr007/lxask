@@ -1,34 +1,14 @@
-//! The curated cybersecurity tool catalogue, embedded into the binary at compile time.
+//! The curated cybersecurity tool catalogue. It is an optional download, not part of
+//! the binary: `lxask sec --install` fetches secask-pack.json (see scripts/secask_pack.py).
 //! Source of truth: `secask/tools/*.json` in the repository; see secask/README.md for the
 //! schema. Flags and descriptions come from the tools' own documentation only.
 
-use std::collections::HashMap;
-use std::sync::OnceLock;
+use std::collections::BTreeMap;
+use std::path::Path;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
-/// The embedded catalogue files: every JSON document under secask/tools. workflows.json has
-/// the multi-tool recipes; everything else is one category's tools.
-const FILES: &[&str] = &[
-    include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../secask/tools/recon.json")),
-    include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../secask/tools/activedirectory.json")),
-    include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../secask/tools/pivoting.json")),
-    include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../secask/tools/web.json")),
-    include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../secask/tools/password.json")),
-    include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../secask/tools/reversing.json")),
-    include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../secask/tools/forensics.json")),
-    include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../secask/tools/network.json")),
-    include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../secask/tools/wireless.json")),
-    include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../secask/tools/exploit.json")),
-    include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../secask/tools/osint.json")),
-    include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../secask/tools/support.json")),
-    include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../secask/tools/auxiliary.json")),
-    include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../secask/tools/coreutils.json")),
-];
-
-const WORKFLOWS: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../secask/tools/workflows.json"));
-
-#[derive(Deserialize, Debug, Clone)]
+#[derive(Deserialize, Serialize, Debug, Clone)]
 pub struct Arg {
     pub flags: Vec<String>,
     #[serde(default)]
@@ -36,7 +16,7 @@ pub struct Arg {
     pub text: String,
 }
 
-#[derive(Deserialize, Debug, Clone)]
+#[derive(Deserialize, Serialize, Debug, Clone)]
 pub struct Example {
     pub title: String,
     pub cmd: String,
@@ -44,13 +24,13 @@ pub struct Example {
     pub notes: Option<String>,
 }
 
-#[derive(Deserialize, Debug, Clone)]
+#[derive(Deserialize, Serialize, Debug, Clone)]
 pub struct ErrorFix {
     pub error: String,
     pub solution: String,
 }
 
-#[derive(Deserialize, Debug, Clone)]
+#[derive(Deserialize, Serialize, Debug, Clone)]
 pub struct Tool {
     pub name: String,
     pub binary: String,
@@ -59,7 +39,7 @@ pub struct Tool {
     pub prior: f64,
     pub description: String,
     #[serde(default)]
-    pub packages: HashMap<String, String>,
+    pub packages: BTreeMap<String, String>,
     #[serde(default)]
     pub args: Vec<Arg>,
     #[serde(default)]
@@ -84,13 +64,13 @@ fn half() -> f64 {
     0.5
 }
 
-#[derive(Deserialize, Debug, Clone)]
+#[derive(Deserialize, Serialize, Debug, Clone)]
 pub struct WorkflowStep {
     pub cmd: String,
     pub purpose: String,
 }
 
-#[derive(Deserialize, Debug, Clone)]
+#[derive(Deserialize, Serialize, Debug, Clone)]
 pub struct Workflow {
     pub title: String,
     pub goal: String,
@@ -99,33 +79,64 @@ pub struct Workflow {
     pub notes: Option<String>,
 }
 
-#[derive(Debug)]
+#[derive(Serialize, Debug)]
 pub struct Catalogue {
     pub tools: Vec<Tool>,
     pub workflows: Vec<Workflow>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 struct ToolFile {
     tools: Vec<Tool>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 struct WorkflowFile {
     workflows: Vec<Workflow>,
 }
 
 impl Catalogue {
-    /// The whole catalogue parsed from the embedded files. Panics only when a file that
-    /// compiled in is invalid, which the crate's tests catch.
-    pub fn load() -> Catalogue {
-        let mut tools = Vec::new();
-        for text in FILES {
-            let file: ToolFile = serde_json::from_str(text).expect("embedded secask tool file is valid JSON");
-            tools.extend(file.tools);
+    /// The whole catalogue parsed from one JSON document: {"tools": [...], "workflows": [...]},
+    /// the shape scripts/secask_pack.py writes.
+    pub fn load_pack(text: &str) -> Result<Catalogue, String> {
+        #[derive(Deserialize)]
+        struct Pack {
+            tools: Vec<Tool>,
+            #[serde(default)]
+            workflows: Vec<Workflow>,
         }
-        let workflows: WorkflowFile = serde_json::from_str(WORKFLOWS).expect("embedded secask workflows file is valid JSON");
-        Catalogue { tools, workflows: workflows.workflows }
+        let pack: Pack = serde_json::from_str(text).map_err(|e| format!("invalid secask pack: {e}"))?;
+        Ok(Catalogue { tools: pack.tools, workflows: pack.workflows })
+    }
+
+    /// The pack file at `path`.
+    pub fn load_pack_file(path: &Path) -> Result<Catalogue, String> {
+        let text = std::fs::read_to_string(path).map_err(|e| format!("cannot read {}: {e}", path.display()))?;
+        Catalogue::load_pack(&text)
+    }
+
+    /// Every *.json file of a directory laid out like the repository's secask/tools — the
+    /// development source of truth, used by the tests.
+    pub fn load_dir(dir: &Path) -> Result<Catalogue, String> {
+        let mut tools = Vec::new();
+        let mut workflows = Vec::new();
+        let mut names: Vec<_> = std::fs::read_dir(dir)
+            .map_err(|e| format!("cannot read {}: {e}", dir.display()))?
+            .filter_map(|entry| entry.ok().map(|e| e.path()))
+            .filter(|path| path.extension().is_some_and(|ext| ext == "json"))
+            .collect();
+        names.sort();
+        for path in names {
+            let text = std::fs::read_to_string(&path).map_err(|e| format!("cannot read {}: {e}", path.display()))?;
+            if path.file_name().is_some_and(|name| name == "workflows.json") {
+                let file: WorkflowFile = serde_json::from_str(&text).map_err(|e| format!("invalid {}: {e}", path.display()))?;
+                workflows.extend(file.workflows);
+            } else {
+                let file: ToolFile = serde_json::from_str(&text).map_err(|e| format!("invalid {}: {e}", path.display()))?;
+                tools.extend(file.tools);
+            }
+        }
+        Ok(Catalogue { tools, workflows })
     }
 
     pub fn by_binary(&self, binary: &str) -> Option<&Tool> {
@@ -151,39 +162,38 @@ impl Catalogue {
     pub fn intrusive_categories() -> &'static [&'static str] {
         &["recon", "web", "password", "exploit", "wireless", "activedirectory", "pivoting"]
     }
-}
 
-/// The embedded catalogue, parsed once.
-pub fn catalogue() -> &'static Catalogue {
-    static CATALOGUE: OnceLock<Catalogue> = OnceLock::new();
-    CATALOGUE.get_or_init(Catalogue::load)
-}
-
-/// A hash of everything embedded, so an index built from older data is rebuilt.
-pub fn catalogue_hash() -> u64 {
-    use std::hash::{Hash, Hasher};
-    let mut hasher = std::collections::hash_map::DefaultHasher::new();
-    for text in FILES {
-        text.hash(&mut hasher);
+    /// A hash of the catalogue's content, so an index built from older data is rebuilt.
+    /// Hashes the parsed data, not the file bytes, so the pack and the source directory
+    /// agree.
+    pub fn hash(&self) -> u64 {
+        use std::hash::{Hash, Hasher};
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        serde_json::to_string(self).unwrap_or_default().hash(&mut hasher);
+        hasher.finish()
     }
-    WORKFLOWS.hash(&mut hasher);
-    hasher.finish()
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
+
+    /// The catalogue source files of the repository, secask/tools next to the crates.
+    pub fn test_catalogue() -> Catalogue {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../secask/tools");
+        Catalogue::load_dir(&dir).expect("repository secask tool files are valid")
+    }
 
     #[test]
     fn every_embedded_file_parses() {
-        let catalogue = catalogue();
+        let catalogue = test_catalogue();
         assert!(catalogue.tools.len() >= 60, "only {} tools", catalogue.tools.len());
         assert!(catalogue.workflows.len() >= 8);
     }
 
     #[test]
     fn every_tool_is_complete() {
-        for tool in &catalogue().tools {
+        for tool in &test_catalogue().tools {
             assert!(!tool.description.is_empty(), "{}: no description", tool.binary);
             assert!(!tool.packages.is_empty(), "{}: no packages", tool.binary);
             assert!(!tool.examples.is_empty(), "{}: no examples", tool.binary);
@@ -200,7 +210,7 @@ mod tests {
     #[test]
     fn binaries_are_unique() {
         let mut seen: Vec<&str> = Vec::new();
-        for tool in &catalogue().tools {
+        for tool in &test_catalogue().tools {
             assert!(!seen.contains(&tool.binary.as_str()), "duplicate binary {}", tool.binary);
             seen.push(&tool.binary);
         }
@@ -219,7 +229,7 @@ mod tests {
             "msfconsole", "searchsploit", "pwn", "ROPgadget", "checksec",
             "sherlock", "theHarvester", "maigret", "spiderfoot",
         ] {
-            assert!(catalogue().by_binary(binary).is_some(), "{binary} missing from the catalogue");
+            assert!(test_catalogue().by_binary(binary).is_some(), "{binary} missing from the catalogue");
         }
     }
 

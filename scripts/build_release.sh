@@ -54,4 +54,7 @@ for variant in $VARIANTS; do
         *) echo "unknown variant $variant" >&2; exit 2 ;;
     esac
 done
+# secask-pack.json is a release asset too: what lxask sec --install downloads
+"$PY" "$ROOT/scripts/secask_pack.py" >/dev/null && cp "$ROOT/secask/secask-pack.json" "$OUT/secask-pack.json"
+
 ls -la "$OUT"

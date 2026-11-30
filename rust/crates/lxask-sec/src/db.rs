@@ -9,7 +9,7 @@ use lxask_core::validate::Catalog;
 use lxask_core::Error;
 use rusqlite::Connection;
 
-use crate::catalogue::{catalogue, catalogue_hash, Tool};
+use crate::catalogue::{Catalogue, Tool};
 
 pub const INDEX_FILENAME: &str = "secask.sqlite";
 
@@ -28,7 +28,7 @@ const META_SCHEMA: &str = "CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT N
 pub type Embed<'a> = dyn FnMut(&[String]) -> Result<Vec<Vec<f32>>, Error> + 'a;
 
 /// True when the index is missing or was built from other catalogue data.
-pub fn needs_build(path: &Path) -> bool {
+pub fn needs_build(path: &Path, hash: u64) -> bool {
     if !path.exists() {
         return true;
     }
@@ -38,7 +38,7 @@ pub fn needs_build(path: &Path) -> bool {
     let stored: Option<String> = con
         .query_row("SELECT value FROM meta WHERE key = 'catalogue_hash'", [], |r| r.get(0))
         .ok();
-    stored.as_deref() != Some(&catalogue_hash().to_string())
+    stored.as_deref() != Some(&hash.to_string())
 }
 
 /// Scale the catalogue's 0..1 commonness into the range lxask's retriever expects, where
@@ -49,14 +49,13 @@ fn scaled_prior(prior: f64) -> f64 {
 
 /// Write the whole index: documentation rows, the validation catalogue, embeddings when an
 /// embedder is given. Replaces any existing file.
-pub fn build(path: &Path, mut embed: Option<&mut Embed>) -> Result<(), Error> {
+pub fn build(path: &Path, catalogue: &Catalogue, mut embed: Option<&mut Embed>) -> Result<(), Error> {
     if path.exists() {
         std::fs::remove_file(path)?;
     }
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }
-    let catalogue = catalogue();
     let mut con = Connection::open(path)?;
     let tx = con.transaction()?;
     for statement in SCHEMA {
@@ -64,7 +63,7 @@ pub fn build(path: &Path, mut embed: Option<&mut Embed>) -> Result<(), Error> {
     }
     tx.execute(META_SCHEMA, [])?;
     tx.execute(EMBEDDINGS_SCHEMA, [])?;
-    tx.execute("INSERT INTO meta VALUES ('catalogue_hash', ?)", [catalogue_hash().to_string()])?;
+    tx.execute("INSERT INTO meta VALUES ('catalogue_hash', ?)", [catalogue.hash().to_string()])?;
 
     let mut catalog = Catalog::default();
     {
@@ -227,12 +226,16 @@ mod tests {
     use std::path::PathBuf;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
+    fn test_catalogue() -> Catalogue {
+        crate::catalogue::tests::test_catalogue()
+    }
+
     fn build_index() -> PathBuf {
         static NEXT: AtomicUsize = AtomicUsize::new(0);
         let dir = std::env::temp_dir().join(format!("secask-test-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join(INDEX_FILENAME);
-        build(&path, None).unwrap();
+        build(&path, &test_catalogue(), None).unwrap();
         path
     }
 
@@ -240,7 +243,7 @@ mod tests {
     fn builds_and_needs_no_rebuild() {
         let path = build_index();
         assert!(path.exists());
-        assert!(!needs_build(&path));
+        assert!(!needs_build(&path, test_catalogue().hash()));
     }
 
     #[test]
@@ -291,6 +294,6 @@ mod tests {
         let con = Connection::open(&path).unwrap();
         con.execute("UPDATE meta SET value = 'stale' WHERE key = 'catalogue_hash'", []).unwrap();
         drop(con);
-        assert!(needs_build(&path));
+        assert!(needs_build(&path, test_catalogue().hash()));
     }
 }

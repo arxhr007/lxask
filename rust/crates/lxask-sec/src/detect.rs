@@ -5,9 +5,10 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use crate::catalogue::{catalogue, Tool};
+use crate::catalogue::Tool;
 
 /// What SecAsk knows about the machine it is answering on.
+#[derive(Default)]
 pub struct Environment {
     /// os-release ID, e.g. "kali", "ubuntu", "arch"; "linux" when unknown
     pub distro: String,
@@ -104,11 +105,11 @@ pub fn on_path_in(binary: &str, dirs: &[PathBuf]) -> bool {
 }
 
 /// Scan the machine: os-release, architecture, PATH for every catalogue binary.
-pub fn detect() -> Environment {
+pub fn detect(catalogue: &crate::catalogue::Catalogue) -> Environment {
     let text = std::fs::read_to_string("/etc/os-release").unwrap_or_default();
     let (id, id_like) = parse_os_release(&text);
     let family = family_of(&id, &id_like);
-    let installed = catalogue().tools.iter().map(|tool| (tool.binary.clone(), on_path(&tool.binary))).collect();
+    let installed = catalogue.tools.iter().map(|tool| (tool.binary.clone(), on_path(&tool.binary))).collect();
     Environment {
         distro: if id.is_empty() { "linux".to_string() } else { id },
         family,
@@ -118,10 +119,10 @@ pub fn detect() -> Environment {
 }
 
 /// The same scan with explicit inputs, for tests.
-pub fn detect_with(os_release: &str, dirs: &[PathBuf]) -> Environment {
+pub fn detect_with(os_release: &str, dirs: &[PathBuf], catalogue: &crate::catalogue::Catalogue) -> Environment {
     let (id, id_like) = parse_os_release(os_release);
     let family = family_of(&id, &id_like);
-    let installed = catalogue().tools.iter().map(|tool| (tool.binary.clone(), on_path_in(&tool.binary, dirs))).collect();
+    let installed = catalogue.tools.iter().map(|tool| (tool.binary.clone(), on_path_in(&tool.binary, dirs))).collect();
     Environment { distro: if id.is_empty() { "linux".into() } else { id }, family, arch: std::env::consts::ARCH, installed }
 }
 
@@ -167,12 +168,12 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("secask-env-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("nmap"), "#!/bin/sh\n").unwrap();
-        let env = detect_with("ID=kali\nID_LIKE=debian\n", &[dir]);
+        let env = detect_with("ID=kali\nID_LIKE=debian\n", &[dir], &crate::catalogue::tests::test_catalogue());
         assert_eq!(env.family, "debian");
         assert!(env.is_installed("nmap"));
         assert!(!env.is_installed("hashcat"));
         assert!(env.installed_tools().contains(&"nmap".to_string()));
-        let hint = env.install_hint(catalogue().by_binary("nmap").unwrap()).unwrap();
+        let hint = env.install_hint(crate::catalogue::tests::test_catalogue().by_binary("nmap").unwrap()).unwrap();
         assert_eq!(hint, "sudo apt install nmap");
     }
 }

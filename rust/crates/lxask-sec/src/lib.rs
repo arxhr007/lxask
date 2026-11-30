@@ -6,5 +6,5 @@ pub mod catalogue;
 pub mod db;
 pub mod detect;
 
-pub use catalogue::{catalogue, Arg, Catalogue, ErrorFix, Example, Tool, Workflow};
+pub use catalogue::{Arg, Catalogue, ErrorFix, Example, Tool, Workflow};
 pub use detect::Environment;
