@@ -96,12 +96,29 @@ fn path_dirs() -> Vec<PathBuf> {
     std::env::var_os("PATH").map(|value| std::env::split_paths(&value).collect()).unwrap_or_default()
 }
 
+/// The filenames of one directory, once. Checking every catalogue binary with a stat
+/// of its own multiplies PATH directories by tools, and where PATH holds directories
+/// answered over a slow bridge — WSL appends dozens of Windows mounts, each stat a
+/// round trip — that product is tens of seconds. One listing per directory is a fixed
+/// few dozen reads on any system.
+fn listing(dir: &Path) -> std::collections::HashSet<String> {
+    std::fs::read_dir(dir)
+        .map(|entries| entries.filter_map(|entry| entry.ok()?.file_name().into_string().ok()).collect())
+        .unwrap_or_default()
+}
+
 /// The same test against explicit directories, for tests.
 pub fn on_path_in(binary: &str, dirs: &[PathBuf]) -> bool {
-    dirs.iter().any(|dir| {
-        let candidate: &Path = &dir.join(binary);
-        candidate.is_file()
-    })
+    dirs.iter().any(|dir| listing(dir).contains(binary))
+}
+
+fn scan(catalogue: &crate::catalogue::Catalogue, dirs: &[PathBuf]) -> HashMap<String, bool> {
+    let listings: Vec<std::collections::HashSet<String>> = dirs.iter().map(|dir| listing(dir)).collect();
+    catalogue
+        .tools
+        .iter()
+        .map(|tool| (tool.binary.clone(), listings.iter().any(|names| names.contains(&tool.binary))))
+        .collect()
 }
 
 /// Scan the machine: os-release, architecture, PATH for every catalogue binary.
@@ -109,7 +126,7 @@ pub fn detect(catalogue: &crate::catalogue::Catalogue) -> Environment {
     let text = std::fs::read_to_string("/etc/os-release").unwrap_or_default();
     let (id, id_like) = parse_os_release(&text);
     let family = family_of(&id, &id_like);
-    let installed = catalogue.tools.iter().map(|tool| (tool.binary.clone(), on_path(&tool.binary))).collect();
+    let installed = scan(catalogue, &path_dirs());
     Environment {
         distro: if id.is_empty() { "linux".to_string() } else { id },
         family,
@@ -122,7 +139,7 @@ pub fn detect(catalogue: &crate::catalogue::Catalogue) -> Environment {
 pub fn detect_with(os_release: &str, dirs: &[PathBuf], catalogue: &crate::catalogue::Catalogue) -> Environment {
     let (id, id_like) = parse_os_release(os_release);
     let family = family_of(&id, &id_like);
-    let installed = catalogue.tools.iter().map(|tool| (tool.binary.clone(), on_path_in(&tool.binary, dirs))).collect();
+    let installed = scan(catalogue, dirs);
     Environment { distro: if id.is_empty() { "linux".into() } else { id }, family, arch: std::env::consts::ARCH, installed }
 }
 
