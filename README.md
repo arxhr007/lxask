@@ -103,12 +103,6 @@ release checksums first.
 Already downloaded the files? `sh install.sh --from DIR` does steps 2 and 3 from that
 folder, without the network.
 
-## What it can do
-
-Explains every part of a command, handles several steps in one request, keeps restrictions
-like "without lsof", asks back when a request is vague, and flags what it can't confirm.
-Real answers, mistakes included: [docs/examples.md](docs/examples.md).
-
 ## SecAsk: cybersecurity questions
 
 `lxask sec` is an offline assistant for security tooling — scanning, web testing, password
