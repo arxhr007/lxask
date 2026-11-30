@@ -10,6 +10,7 @@ import argparse
 import math
 from collections import Counter
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Iterator
 
 import sources
@@ -42,6 +43,8 @@ def command_priors(programs: set[str], installed: set[str], usage: Counter[str])
 
 def write_catalog(raw: Path, out: Path) -> None:
     catalog = sources.load_catalog(raw)
+    if not catalog.programs:
+        raise SystemExit(f"no command documentation in {raw}; leaving the index unchanged")
     save_catalog(out, catalog)
     options = sum(len(flags) for flags in catalog.options.values())
     described = sum(len(texts) for texts in catalog.texts.values())
@@ -60,41 +63,54 @@ def main() -> None:
     args = parser.parse_args()
 
     if args.catalog_only:
+        if not args.out.is_file():
+            parser.error("--catalog-only requires an existing index")
         write_catalog(args.raw, args.out)
         return
 
-    tldr = sources.load_tldr_pages(args.raw)
-    man = list(sources.load_man(args.raw))
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=args.out.parent, prefix=".lxask-index-") as stage:
+        tmp = Path(stage) / "docs.sqlite"
+        populate(args.raw, tmp, None if args.no_embeddings else args.embed_model)
+        tmp.replace(args.out)
+    print(f"index ready: {args.out}")
+
+
+def populate(raw: Path, out: Path, embed_model: Path | None) -> None:
+    tldr = sources.load_tldr_pages(raw)
+    man = list(sources.load_man(raw))
     rows = [row for page in tldr.values() for row in tldr_rows(page)]
     rows.extend(man_rows(man, have_summary=set(tldr)))
+    if not rows:
+        raise SystemExit(f"no command documentation in {raw}; leaving the index unchanged")
 
     priors = command_priors(
         programs={program(row.cmd) for row in rows},
         installed={page["name"] for page in man},
-        usage=sources.usage_counts(args.raw),
+        usage=sources.usage_counts(raw),
     )
-    count = build_index(args.out, rows, priors)
+    count = build_index(out, rows, priors)
 
     by_source = Counter(row.source for row in rows)
-    print(f"{count} rows -> {args.out} ({args.out.stat().st_size / 1e6:.1f} MB)")
+    print(f"{count} rows ({out.stat().st_size / 1e6:.1f} MB)")
     for source, n in sorted(by_source.items()):
         print(f"  {source}: {n}")
     top = sorted(priors.items(), key=lambda kv: -kv[1])[:12]
     print("  highest priors: " + ", ".join(f"{name} {value:.2f}" for name, value in top))
 
-    write_catalog(args.raw, args.out)
+    write_catalog(raw, out)
 
-    if args.no_embeddings:
+    if embed_model is None:
         return
-    if not args.embed_model.exists():
-        print(f"no embedding model at {args.embed_model}: keyword search only "
+    if not embed_model.exists():
+        print(f"no embedding model at {embed_model}: keyword search only "
               "(run `scripts/fetch_models.py embed`, then rebuild)")
         return
     from lxask.llm import Embedder
 
     print("embedding the entries, this takes a few minutes on CPU ...", flush=True)
-    embedded = add_embeddings(args.out, Embedder(args.embed_model), args.embed_model.name)
-    print(f"{embedded} entries embedded ({args.out.stat().st_size / 1e6:.1f} MB)")
+    embedded = add_embeddings(out, Embedder(embed_model), embed_model.name)
+    print(f"{embedded} entries embedded ({out.stat().st_size / 1e6:.1f} MB)")
 
 
 if __name__ == "__main__":

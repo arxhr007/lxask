@@ -48,14 +48,13 @@ fn scaled_prior(prior: f64) -> f64 {
 }
 
 /// Write the whole index: documentation rows, the validation catalogue, embeddings when an
-/// embedder is given. Replaces any existing file.
+/// embedder is given. The caller supplies a fresh staging path and publishes it on
+/// success; never unlink an existing database here.
 pub fn build(path: &Path, catalogue: &Catalogue, mut embed: Option<&mut Embed>) -> Result<(), Error> {
-    if path.exists() {
-        std::fs::remove_file(path)?;
-    }
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }
+    std::fs::File::create_new(path)?;
     let mut con = Connection::open(path)?;
     let tx = con.transaction()?;
     for statement in SCHEMA {
@@ -244,6 +243,14 @@ mod tests {
         let path = build_index();
         assert!(path.exists());
         assert!(!needs_build(&path, test_catalogue().hash()));
+    }
+
+    #[test]
+    fn build_does_not_discard_an_existing_index() {
+        let path = build_index();
+        let before = std::fs::read(&path).unwrap();
+        assert!(build(&path, &test_catalogue(), None).is_err());
+        assert_eq!(std::fs::read(&path).unwrap(), before);
     }
 
     #[test]

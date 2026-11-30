@@ -6,6 +6,7 @@ mod feedback;
 mod sec;
 mod server;
 mod shell;
+mod staging;
 mod update;
 
 use std::cell::RefCell;
