@@ -213,10 +213,6 @@
         {
           "title": "run all free sources and save results",
           "cmd": "theHarvester -d example.com -b all -f harvest"
-        },
-        {
-          "title": "list available data sources",
-          "cmd": "theHarvester -l"
         }
       ],
       "inputs": "a domain with -d and source names with -b",

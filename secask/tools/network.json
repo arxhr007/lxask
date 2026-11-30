@@ -859,6 +859,74 @@
       "refs": [
         "https://github.com/jpr5/ngrep"
       ]
+    },
+    {
+      "name": "mitmdump",
+      "binary": "mitmdump",
+      "category": "network",
+      "prior": 0.6,
+      "description": "The scripted/headless half of mitmproxy: intercepts and logs HTTP traffic without the interactive console.",
+      "packages": {
+        "debian": "mitmproxy"
+      },
+      "args": [
+        {
+          "flags": [
+            "-p"
+          ],
+          "takes_arg": true,
+          "text": "listen port"
+        },
+        {
+          "flags": [
+            "-s"
+          ],
+          "takes_arg": true,
+          "text": "run this python addon script"
+        },
+        {
+          "flags": [
+            "-w"
+          ],
+          "takes_arg": true,
+          "text": "write flows to this file"
+        },
+        {
+          "flags": [
+            "-r"
+          ],
+          "takes_arg": true,
+          "text": "read flows from this file instead of listening"
+        },
+        {
+          "flags": [
+            "--mode"
+          ],
+          "takes_arg": true,
+          "text": "proxy mode: regular, transparent, reverse:URL"
+        }
+      ],
+      "examples": [
+        {
+          "title": "log all traffic to a file",
+          "cmd": "mitmdump -p 8080 -w flows.mitm"
+        },
+        {
+          "title": "replay captured flows",
+          "cmd": "mitmdump -r flows.mitm"
+        }
+      ],
+      "inputs": "clients pointed at the proxy port",
+      "outputs": "flow files and console output",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "mitmproxy",
+        "burpsuite"
+      ],
+      "refs": [
+        "https://docs.mitmproxy.org/stable/concepts-mitmdump/"
+      ]
     }
   ]
 }

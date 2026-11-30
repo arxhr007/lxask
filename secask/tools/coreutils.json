@@ -1081,6 +1081,130 @@
       "refs": [
         "https://man7.org/linux/man-pages/man8/ip.8.html"
       ]
+    },
+    {
+      "name": "sudo",
+      "binary": "sudo",
+      "category": "support",
+      "prior": 0.9,
+      "description": "Runs a command as another user, usually root. Most scanners, packet tools and forensic imagers need it.",
+      "packages": {
+        "debian": "sudo"
+      },
+      "args": [
+        {
+          "flags": [
+            "-i"
+          ],
+          "takes_arg": false,
+          "text": "login shell as root"
+        },
+        {
+          "flags": [
+            "-u"
+          ],
+          "takes_arg": true,
+          "text": "run as this user instead of root"
+        },
+        {
+          "flags": [
+            "-s"
+          ],
+          "takes_arg": false,
+          "text": "run a shell"
+        },
+        {
+          "flags": [
+            "-n"
+          ],
+          "takes_arg": false,
+          "text": "non-interactive: never prompt for a password"
+        },
+        {
+          "flags": [
+            "-l"
+          ],
+          "takes_arg": false,
+          "text": "list allowed commands"
+        }
+      ],
+      "examples": [
+        {
+          "title": "run a privileged command",
+          "cmd": "sudo nmap -sS 192.168.1.0/24"
+        },
+        {
+          "title": "open a root shell",
+          "cmd": "sudo -i"
+        }
+      ],
+      "inputs": "the command to run as trailing arguments",
+      "outputs": "the wrapped command output",
+      "dependencies": [],
+      "errors": [],
+      "related": [],
+      "refs": [
+        "https://www.sudo.ws/docs/man/sudo.man/"
+      ]
+    },
+    {
+      "name": "python3",
+      "binary": "python3",
+      "category": "support",
+      "prior": 0.6,
+      "description": "The Python 3 interpreter. Many security tools are python scripts run through it: python3 tool.py or python3 -m module.",
+      "packages": {
+        "debian": "python3"
+      },
+      "args": [
+        {
+          "flags": [
+            "-m"
+          ],
+          "takes_arg": true,
+          "text": "run a library module as a script, e.g. python3 -m http.server"
+        },
+        {
+          "flags": [
+            "-c"
+          ],
+          "takes_arg": true,
+          "text": "execute a program passed as a string"
+        },
+        {
+          "flags": [
+            "-u"
+          ],
+          "takes_arg": false,
+          "text": "unbuffered stdout/stderr"
+        },
+        {
+          "flags": [
+            "-V",
+            "--version"
+          ],
+          "takes_arg": false,
+          "text": "print the version"
+        }
+      ],
+      "examples": [
+        {
+          "title": "serve the current directory over HTTP",
+          "cmd": "python3 -m http.server 8000"
+        },
+        {
+          "title": "run a script",
+          "cmd": "python3 tool.py"
+        }
+      ],
+      "inputs": "a script path and its arguments",
+      "outputs": "the script output",
+      "dependencies": [],
+      "errors": [],
+      "related": [],
+      "refs": [
+        "https://docs.python.org/3/using/cmdline.html"
+      ]
     }
   ]
 }

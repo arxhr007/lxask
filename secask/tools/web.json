@@ -1122,6 +1122,20 @@
           ],
           "takes_arg": true,
           "text": "use this directory for data instead of the default"
+        },
+        {
+          "flags": [
+            "-quickurl"
+          ],
+          "takes_arg": true,
+          "text": "target for the baseline quick scan (with -cmd)"
+        },
+        {
+          "flags": [
+            "-quickout"
+          ],
+          "takes_arg": true,
+          "text": "report file for the quick scan"
         }
       ],
       "examples": [
@@ -1131,7 +1145,7 @@
         },
         {
           "title": "run a quick baseline scan headless",
-          "cmd": "zap-baseline.py -t http://testsite",
+          "cmd": "zaproxy -cmd -quickurl http://testsite -quickout zap-report.html",
           "notes": "zap-baseline.py ships with ZAP and automates spider plus passive scan"
         }
       ],
@@ -2051,7 +2065,7 @@
       "examples": [
         {
           "title": "test one page",
-          "cmd": "python3 xsstrike.py -u 'http://target/search?q=x'"
+          "cmd": "xsstrike -u 'http://target/search?q=x'"
         },
         {
           "title": "crawl and test",

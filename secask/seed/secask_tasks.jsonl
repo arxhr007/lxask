@@ -64,6 +64,10 @@
 {"cmd": "ss", "question": "show all tcp connections", "command": "ss -tan", "source": "secask-seed"}
 {"cmd": "ip", "question": "show interface addresses", "command": "ip -br address", "source": "secask-seed"}
 {"cmd": "ip", "question": "show the routing table", "command": "ip route", "source": "secask-seed"}
+{"cmd": "sudo", "question": "run a privileged command", "command": "sudo nmap -sS 192.168.1.0/24", "source": "secask-seed"}
+{"cmd": "sudo", "question": "open a root shell", "command": "sudo -i", "source": "secask-seed"}
+{"cmd": "python3", "question": "serve the current directory over HTTP", "command": "python3 -m http.server 8000", "source": "secask-seed"}
+{"cmd": "python3", "question": "run a script", "command": "python3 tool.py", "source": "secask-seed"}
 {"cmd": "msfconsole", "question": "start the Metasploit console", "command": "msfconsole -q", "source": "secask-seed"}
 {"cmd": "msfconsole", "question": "search for an exploit module from the shell", "command": "msfconsole -q -x 'search eternalblue; exit'", "source": "secask-seed"}
 {"cmd": "msfconsole", "question": "run a scripted module sequence non-interactively", "command": "msfconsole -q -r engagement.rc", "source": "secask-seed"}
@@ -148,12 +152,13 @@
 {"cmd": "macchanger", "question": "check what is set", "command": "macchanger -s wlan0", "source": "secask-seed"}
 {"cmd": "ngrep", "question": "watch for credentials in HTTP posts", "command": "sudo ngrep -q -d eth0 -i 'pass|pwd' tcp port 80", "source": "secask-seed"}
 {"cmd": "ngrep", "question": "watch DNS queries", "command": "sudo ngrep -d eth0 -q '' udp port 53", "source": "secask-seed"}
+{"cmd": "mitmdump", "question": "log all traffic to a file", "command": "mitmdump -p 8080 -w flows.mitm", "source": "secask-seed"}
+{"cmd": "mitmdump", "question": "replay captured flows", "command": "mitmdump -r flows.mitm", "source": "secask-seed"}
 {"cmd": "sherlock", "question": "find a username across social networks", "command": "sherlock targetuser", "source": "secask-seed"}
 {"cmd": "sherlock", "question": "search only specific sites", "command": "sherlock targetuser -s github -s twitter", "source": "secask-seed"}
 {"cmd": "sherlock", "question": "print only hits with CSV export", "command": "sherlock targetuser --print-found --csv", "source": "secask-seed"}
 {"cmd": "theHarvester", "question": "gather emails and subdomains of a domain", "command": "theHarvester -d example.com -b crtsh,duckduckgo -l 500", "source": "secask-seed"}
 {"cmd": "theHarvester", "question": "run all free sources and save results", "command": "theHarvester -d example.com -b all -f harvest", "source": "secask-seed"}
-{"cmd": "theHarvester", "question": "list available data sources", "command": "theHarvester -l", "source": "secask-seed"}
 {"cmd": "maigret", "question": "search a username on the most popular sites", "command": "maigret targetuser", "source": "secask-seed"}
 {"cmd": "maigret", "question": "search everywhere with an HTML report", "command": "maigret targetuser -a -H", "source": "secask-seed"}
 {"cmd": "spiderfoot", "question": "start the SpiderFoot web UI", "command": "spiderfoot -l 127.0.0.1:5001", "source": "secask-seed"}
@@ -322,7 +327,7 @@
 {"cmd": "burpsuite", "question": "start Burp Suite", "command": "burpsuite", "source": "secask-seed"}
 {"cmd": "burpsuite", "question": "open an existing project", "command": "burpsuite --project-file engagement.burp", "source": "secask-seed"}
 {"cmd": "zaproxy", "question": "start ZAP as a GUI", "command": "zaproxy", "source": "secask-seed"}
-{"cmd": "zaproxy", "question": "run a quick baseline scan headless", "command": "zap-baseline.py -t http://testsite", "source": "secask-seed"}
+{"cmd": "zaproxy", "question": "run a quick baseline scan headless", "command": "zaproxy -cmd -quickurl http://testsite -quickout zap-report.html", "source": "secask-seed"}
 {"cmd": "nuclei", "question": "scan one target for critical/high findings", "command": "nuclei -u https://target -severity critical,high", "source": "secask-seed"}
 {"cmd": "nuclei", "question": "scan a list of hosts", "command": "nuclei -l hosts.txt -o nuclei.txt", "source": "secask-seed"}
 {"cmd": "wfuzz", "question": "brute-force paths hiding 404s", "command": "wfuzz -c -w /usr/share/seclists/Discovery/Web-Content/common.txt --hc 404 http://target/FUZZ", "source": "secask-seed"}
@@ -342,7 +347,7 @@
 {"cmd": "testssl", "question": "check everything", "command": "testssl https://target", "source": "secask-seed"}
 {"cmd": "testssl", "question": "check only the named vulnerabilities", "command": "testssl -U target", "source": "secask-seed"}
 {"cmd": "wafw00f", "question": "identify the WAF", "command": "wafw00f https://target", "source": "secask-seed"}
-{"cmd": "xsstrike", "question": "test one page", "command": "python3 xsstrike.py -u 'http://target/search?q=x'", "source": "secask-seed"}
+{"cmd": "xsstrike", "question": "test one page", "command": "xsstrike -u 'http://target/search?q=x'", "source": "secask-seed"}
 {"cmd": "xsstrike", "question": "crawl and test", "command": "xsstrike -u http://target --crawl", "source": "secask-seed"}
 {"cmd": "aircrack-ng", "question": "put a wireless card into monitor mode", "command": "sudo airmon-ng start wlan0", "source": "secask-seed"}
 {"cmd": "aircrack-ng", "question": "capture traffic of nearby networks", "command": "sudo airodump-ng wlan0mon", "source": "secask-seed"}
