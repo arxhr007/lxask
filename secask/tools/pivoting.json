@@ -1,0 +1,314 @@
+{
+  "tools": [
+    {
+      "name": "chisel",
+      "binary": "chisel",
+      "category": "pivoting",
+      "prior": 0.9,
+      "description": "Fast TCP/UDP tunnel over HTTP with SSH-style forwarding. The standard way to pivot through a compromised host: reverse SOCKS, port forwards.",
+      "packages": {
+        "debian": "chisel"
+      },
+      "args": [
+        {
+          "flags": [
+            "server"
+          ],
+          "takes_arg": false,
+          "text": "verb: run the server side"
+        },
+        {
+          "flags": [
+            "client"
+          ],
+          "takes_arg": false,
+          "text": "verb: run the client side"
+        },
+        {
+          "flags": [
+            "-p"
+          ],
+          "takes_arg": true,
+          "text": "server listen port"
+        },
+        {
+          "flags": [
+            "--reverse"
+          ],
+          "takes_arg": false,
+          "text": "allow reverse port forwarding on the server"
+        },
+        {
+          "flags": [
+            "--socks5"
+          ],
+          "takes_arg": false,
+          "text": "enable a SOCKS5 listener"
+        },
+        {
+          "flags": [
+            "--auth"
+          ],
+          "takes_arg": true,
+          "text": "user:password authentication"
+        },
+        {
+          "flags": [
+            "-v"
+          ],
+          "takes_arg": false,
+          "text": "verbose output"
+        }
+      ],
+      "examples": [
+        {
+          "title": "server allowing reverse forwards",
+          "cmd": "chisel server -p 8080 --reverse"
+        },
+        {
+          "title": "client exposing a reverse SOCKS proxy",
+          "cmd": "chisel client 10.0.0.5:8080 R:socks"
+        },
+        {
+          "title": "forward one remote port through the pivot",
+          "cmd": "chisel client 10.0.0.5:8080 R:4444:10.10.0.9:4444"
+        }
+      ],
+      "inputs": "server mode on the attacker side, client on the pivot host",
+      "outputs": "tunnels referenced as local or remote forwards",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "sshuttle",
+        "proxychains4"
+      ],
+      "refs": [
+        "https://github.com/jpillora/chisel"
+      ]
+    },
+    {
+      "name": "sshuttle",
+      "binary": "sshuttle",
+      "category": "pivoting",
+      "prior": 0.7,
+      "description": "Poor man's VPN over SSH: routes chosen subnets through a remote SSH host with no server-side setup beyond python.",
+      "packages": {
+        "debian": "sshuttle"
+      },
+      "args": [
+        {
+          "flags": [
+            "-r"
+          ],
+          "takes_arg": true,
+          "text": "remote host user@host to route through"
+        },
+        {
+          "flags": [
+            "--dns"
+          ],
+          "takes_arg": false,
+          "text": "also forward DNS queries"
+        },
+        {
+          "flags": [
+            "-x"
+          ],
+          "takes_arg": true,
+          "text": "exclude this network from routing"
+        }
+      ],
+      "examples": [
+        {
+          "title": "route an internal network through a pivot",
+          "cmd": "sshuttle -r user@10.0.0.5 10.10.0.0/16"
+        }
+      ],
+      "inputs": "SSH access to the pivot and the target subnets",
+      "outputs": "transparent routing, no output on success",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "chisel",
+        "proxychains4"
+      ],
+      "refs": [
+        "https://github.com/sshuttle/sshuttle"
+      ]
+    },
+    {
+      "name": "proxychains-ng",
+      "binary": "proxychains4",
+      "category": "pivoting",
+      "prior": 0.8,
+      "description": "Forces any program's TCP connections through SOCKS/HTTP proxies. Pairs with chisel R:socks or ssh -D to reach internal networks.",
+      "packages": {
+        "debian": "proxychains-ng"
+      },
+      "args": [
+        {
+          "flags": [
+            "-q"
+          ],
+          "takes_arg": false,
+          "text": "quiet mode"
+        },
+        {
+          "flags": [
+            "-f"
+          ],
+          "takes_arg": true,
+          "text": "use this config file instead of the default"
+        }
+      ],
+      "examples": [
+        {
+          "title": "scan through a SOCKS pivot",
+          "cmd": "proxychains4 nmap -sT 10.10.0.9"
+        },
+        {
+          "title": "run any tool through the proxy",
+          "cmd": "proxychains4 -q smbclient -L //10.10.0.9 -N"
+        }
+      ],
+      "inputs": "the command to wrap as trailing arguments",
+      "outputs": "the wrapped program's own output",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "chisel"
+      ],
+      "refs": [
+        "https://github.com/rofl0r/proxychains-ng"
+      ]
+    },
+    {
+      "name": "socat",
+      "binary": "socat",
+      "category": "pivoting",
+      "prior": 0.8,
+      "description": "The relay swiss knife: bidirectional byte pipes between any two addresses. Port forwarding, reverse shell listeners, file transfer, proxying.",
+      "packages": {
+        "debian": "socat"
+      },
+      "args": [
+        {
+          "flags": [
+            "-d"
+          ],
+          "takes_arg": false,
+          "text": "increase verbosity, repeatable"
+        },
+        {
+          "flags": [
+            "-v"
+          ],
+          "takes_arg": false,
+          "text": "dump transferred data"
+        }
+      ],
+      "examples": [
+        {
+          "title": "forward local 8080 to an internal web server",
+          "cmd": "socat TCP-LISTEN:8080,fork,reuseaddr TCP:10.10.0.9:80"
+        },
+        {
+          "title": "catch a reverse shell",
+          "cmd": "socat - TCP-LISTEN:4444"
+        }
+      ],
+      "inputs": "two address specifications like TCP-LISTEN:port or TCP:host:port",
+      "outputs": "redirected streams, nothing on stdout by default",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "ncat",
+        "chisel"
+      ],
+      "refs": [
+        "http://www.dest-unreach.org/socat/"
+      ]
+    },
+    {
+      "name": "ncat",
+      "binary": "ncat",
+      "category": "pivoting",
+      "prior": 0.8,
+      "description": "Nmap project's netcat: listeners, clients, SSL, connection brokering. The standard reverse-shell catcher in guides.",
+      "packages": {
+        "debian": "ncat"
+      },
+      "args": [
+        {
+          "flags": [
+            "-l"
+          ],
+          "takes_arg": false,
+          "text": "listen mode"
+        },
+        {
+          "flags": [
+            "-v"
+          ],
+          "takes_arg": false,
+          "text": "verbose output"
+        },
+        {
+          "flags": [
+            "-p"
+          ],
+          "takes_arg": true,
+          "text": "port"
+        },
+        {
+          "flags": [
+            "-e"
+          ],
+          "takes_arg": true,
+          "text": "execute this program on connection"
+        },
+        {
+          "flags": [
+            "-k"
+          ],
+          "takes_arg": false,
+          "text": "keep listening after clients disconnect"
+        },
+        {
+          "flags": [
+            "-u"
+          ],
+          "takes_arg": false,
+          "text": "UDP instead of TCP"
+        },
+        {
+          "flags": [
+            "--ssl"
+          ],
+          "takes_arg": false,
+          "text": "wrap the connection in SSL"
+        }
+      ],
+      "examples": [
+        {
+          "title": "catch a reverse shell",
+          "cmd": "ncat -lvp 4444"
+        },
+        {
+          "title": "serve a bind shell",
+          "cmd": "ncat -lvp 4444 -e /bin/bash"
+        }
+      ],
+      "inputs": "host and port positional arguments",
+      "outputs": "whatever the connection carries",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "socat"
+      ],
+      "refs": [
+        "https://nmap.org/ncat/"
+      ]
+    }
+  ]
+}

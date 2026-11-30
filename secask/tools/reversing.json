@@ -2,240 +2,1066 @@
   "category": "reversing",
   "tools": [
     {
-      "name": "radare2", "binary": "radare2", "category": "reversing", "prior": 0.8,
+      "name": "radare2",
+      "binary": "radare2",
+      "category": "reversing",
+      "prior": 0.8,
       "description": "Portable reverse engineering framework. Disassembles, analyzes and debugs binaries of many architectures; scriptable through r2pipe and a deep command language. Ships utilities like rabin2, rasm2 and ragg2.",
-      "packages": {"debian": "radare2", "arch": "radare2"},
+      "packages": {
+        "debian": "radare2",
+        "arch": "radare2"
+      },
       "args": [
-        {"flags": ["-A"], "takes_arg": false, "text": "run full analysis (aaa) at startup"},
-        {"flags": ["-a"], "takes_arg": true, "text": "assembly architecture, e.g. -a x86"},
-        {"flags": ["-b"], "takes_arg": true, "text": "bits: 16, 32 or 64"},
-        {"flags": ["-d"], "takes_arg": false, "text": "open in debugger mode"},
-        {"flags": ["-w"], "takes_arg": false, "text": "open in write mode"},
-        {"flags": ["-n"], "takes_arg": false, "text": "do not analyze at startup"},
-        {"flags": ["-q"], "takes_arg": false, "text": "quiet mode, exit after running commands"},
-        {"flags": ["-c"], "takes_arg": true, "text": "run this r2 command at startup, e.g. -c 'aaa; afl'"},
-        {"flags": ["-i"], "takes_arg": true, "text": "run commands from this file"},
-        {"flags": ["-p"], "takes_arg": true, "text": "use this r2 project file"},
-        {"flags": ["-2"], "takes_arg": false, "text": "close stderr, for quiet scripts"}
+        {
+          "flags": [
+            "-A"
+          ],
+          "takes_arg": false,
+          "text": "run full analysis (aaa) at startup"
+        },
+        {
+          "flags": [
+            "-a"
+          ],
+          "takes_arg": true,
+          "text": "assembly architecture, e.g. -a x86"
+        },
+        {
+          "flags": [
+            "-b"
+          ],
+          "takes_arg": true,
+          "text": "bits: 16, 32 or 64"
+        },
+        {
+          "flags": [
+            "-d"
+          ],
+          "takes_arg": false,
+          "text": "open in debugger mode"
+        },
+        {
+          "flags": [
+            "-w"
+          ],
+          "takes_arg": false,
+          "text": "open in write mode"
+        },
+        {
+          "flags": [
+            "-n"
+          ],
+          "takes_arg": false,
+          "text": "do not analyze at startup"
+        },
+        {
+          "flags": [
+            "-q"
+          ],
+          "takes_arg": false,
+          "text": "quiet mode, exit after running commands"
+        },
+        {
+          "flags": [
+            "-c"
+          ],
+          "takes_arg": true,
+          "text": "run this r2 command at startup, e.g. -c 'aaa; afl'"
+        },
+        {
+          "flags": [
+            "-i"
+          ],
+          "takes_arg": true,
+          "text": "run commands from this file"
+        },
+        {
+          "flags": [
+            "-p"
+          ],
+          "takes_arg": true,
+          "text": "use this r2 project file"
+        },
+        {
+          "flags": [
+            "-2"
+          ],
+          "takes_arg": false,
+          "text": "close stderr, for quiet scripts"
+        }
       ],
       "examples": [
-        {"title": "open a binary for analysis", "cmd": "radare2 -A suspicious.elf", "notes": "interactive; useful commands: afl lists functions, pdf @ main disassembles main, izz lists strings, q quits"},
-        {"title": "list functions of a binary without interactivity", "cmd": "radare2 -q -c 'aaa; afl' suspicious.elf"},
-        {"title": "print binary metadata", "cmd": "rabin2 -I suspicious.elf", "notes": "rabin2 -I shows arch/bits/compilation info; -z shows strings in data sections"},
-        {"title": "extract strings from binary sections", "cmd": "rabin2 -z suspicious.elf"}
+        {
+          "title": "open a binary for analysis",
+          "cmd": "radare2 -A suspicious.elf",
+          "notes": "interactive; useful commands: afl lists functions, pdf @ main disassembles main, izz lists strings, q quits"
+        },
+        {
+          "title": "list functions of a binary without interactivity",
+          "cmd": "radare2 -q -c 'aaa; afl' suspicious.elf"
+        },
+        {
+          "title": "print binary metadata",
+          "cmd": "rabin2 -I suspicious.elf",
+          "notes": "rabin2 -I shows arch/bits/compilation info; -z shows strings in data sections"
+        },
+        {
+          "title": "extract strings from binary sections",
+          "cmd": "rabin2 -z suspicious.elf"
+        }
       ],
       "inputs": "binary files of many formats; the interactive shell takes r2 commands",
       "outputs": "disassembly, analysis and metadata on stdout",
       "dependencies": [],
       "errors": [
-        {"error": "analysis finds nothing (no functions listed)", "solution": "run aaa first (or start with -A); stripped or packed binaries may need deeper analysis (aaaa)"}
+        {
+          "error": "analysis finds nothing (no functions listed)",
+          "solution": "run aaa first (or start with -A); stripped or packed binaries may need deeper analysis (aaaa)"
+        }
       ],
-      "related": ["cutter", "ghidra", "gdb", "binwalk"],
-      "refs": ["https://book.rada.re/"]
+      "related": [
+        "cutter",
+        "ghidra",
+        "gdb",
+        "binwalk"
+      ],
+      "refs": [
+        "https://book.rada.re/"
+      ]
     },
     {
-      "name": "Cutter", "binary": "cutter", "category": "reversing", "prior": 0.5,
+      "name": "Cutter",
+      "binary": "cutter",
+      "category": "reversing",
+      "prior": 0.5,
       "description": "GUI for radare2. Graphs, disassembly, decompilation (via bundled decompilers) and debugging on top of the r2 engine. Primarily a graphical application.",
-      "packages": {"debian": "cutter", "arch": "cutter"},
+      "packages": {
+        "debian": "cutter",
+        "arch": "cutter"
+      },
       "args": [
-        {"flags": ["-A"], "takes_arg": false, "text": "open with full analysis"},
-        {"flags": ["-a"], "takes_arg": true, "text": "assembly architecture"},
-        {"flags": ["-i"], "takes_arg": true, "text": "run an r2 script file at startup"}
+        {
+          "flags": [
+            "-A"
+          ],
+          "takes_arg": false,
+          "text": "open with full analysis"
+        },
+        {
+          "flags": [
+            "-a"
+          ],
+          "takes_arg": true,
+          "text": "assembly architecture"
+        },
+        {
+          "flags": [
+            "-i"
+          ],
+          "takes_arg": true,
+          "text": "run an r2 script file at startup"
+        }
       ],
       "examples": [
-        {"title": "open a binary in the Cutter GUI", "cmd": "cutter suspicious.elf"},
-        {"title": "open with automated full analysis", "cmd": "cutter -A suspicious.elf"}
+        {
+          "title": "open a binary in the Cutter GUI",
+          "cmd": "cutter suspicious.elf"
+        },
+        {
+          "title": "open with automated full analysis",
+          "cmd": "cutter -A suspicious.elf"
+        }
       ],
       "inputs": "binary files",
       "outputs": "GUI windows: disassembly, graph, decompiler, strings, imports",
-      "dependencies": ["radare2"],
+      "dependencies": [
+        "radare2"
+      ],
       "errors": [],
-      "related": ["radare2", "ghidra"],
-      "refs": ["https://cutter.re/"]
+      "related": [
+        "radare2",
+        "ghidra"
+      ],
+      "refs": [
+        "https://cutter.re/"
+      ]
     },
     {
-      "name": "Ghidra", "binary": "ghidra", "category": "reversing", "prior": 0.7,
+      "name": "Ghidra",
+      "binary": "ghidra",
+      "category": "reversing",
+      "prior": 0.7,
       "description": "NSA's software reverse engineering suite. Disassembly and high-quality decompilation for many processors, with scripting in Java/Python. GUI-driven; analyzeHeadless is its batch automation entry point.",
-      "packages": {"debian": "ghidra"},
+      "packages": {
+        "debian": "ghidra"
+      },
       "args": [],
       "examples": [
-        {"title": "start the Ghidra GUI", "cmd": "ghidra", "notes": "create a project, import the binary, open it in CodeBrowser and accept the analysis prompt"},
-        {"title": "analyze a binary headless and export a decompilation", "cmd": "analyzeHeadless /tmp/ghproj projname -import suspicious.elf -postscript DecompileScript.java", "notes": "analyzeHeadless automates analysis for scripting; see ghidra docs for script paths"}
+        {
+          "title": "start the Ghidra GUI",
+          "cmd": "ghidra",
+          "notes": "create a project, import the binary, open it in CodeBrowser and accept the analysis prompt"
+        },
+        {
+          "title": "analyze a binary headless and export a decompilation",
+          "cmd": "analyzeHeadless /tmp/ghproj projname -import suspicious.elf -postscript DecompileScript.java",
+          "notes": "analyzeHeadless automates analysis for scripting; see ghidra docs for script paths"
+        }
       ],
       "inputs": "imported binaries in a Ghidra project",
       "outputs": "GUI analysis; headless mode writes results into the project",
-      "dependencies": ["java (JDK)"],
-      "errors": [
-        {"error": "analyzeHeadless fails to find the JDK", "solution": "install a JDK and ensure JAVA_HOME or PATH resolves java"}
+      "dependencies": [
+        "java (JDK)"
       ],
-      "related": ["radare2", "cutter", "ida"],
-      "refs": ["https://ghidra-sre.org/"]
+      "errors": [
+        {
+          "error": "analyzeHeadless fails to find the JDK",
+          "solution": "install a JDK and ensure JAVA_HOME or PATH resolves java"
+        }
+      ],
+      "related": [
+        "radare2",
+        "cutter",
+        "ida"
+      ],
+      "refs": [
+        "https://ghidra-sre.org/"
+      ]
     },
     {
-      "name": "Ghidra headless analyzer", "binary": "analyzeHeadless", "category": "reversing", "prior": 0.5,
+      "name": "Ghidra headless analyzer",
+      "binary": "analyzeHeadless",
+      "category": "reversing",
+      "prior": 0.5,
       "description": "Ghidra's command-line batch analyzer. Imports and analyzes binaries without the GUI, running pre/post scripts for automated reverse engineering pipelines.",
-      "packages": {"debian": "ghidra"},
+      "packages": {
+        "debian": "ghidra"
+      },
       "args": [
-        {"flags": ["-import"], "takes_arg": true, "text": "file to import into the project"},
-        {"flags": ["-process"], "takes_arg": true, "text": "process this file already in the project"},
-        {"flags": ["-postscript"], "takes_arg": true, "text": "script run after analysis"},
-        {"flags": ["-prescript"], "takes_arg": true, "text": "script run before analysis"},
-        {"flags": ["-deleteProject"], "takes_arg": false, "text": "delete the project when finished"},
-        {"flags": ["-log"], "takes_arg": true, "text": "log file path"},
-        {"flags": ["-noanalysis"], "takes_arg": false, "text": "import without running analysis"},
-        {"flags": ["-overwrite"], "takes_arg": false, "text": "overwrite an existing import"},
-        {"flags": ["-processor"], "takes_arg": true, "text": "force the processor language, e.g. x86:LE:64:default"}
+        {
+          "flags": [
+            "-import"
+          ],
+          "takes_arg": true,
+          "text": "file to import into the project"
+        },
+        {
+          "flags": [
+            "-process"
+          ],
+          "takes_arg": true,
+          "text": "process this file already in the project"
+        },
+        {
+          "flags": [
+            "-postscript"
+          ],
+          "takes_arg": true,
+          "text": "script run after analysis"
+        },
+        {
+          "flags": [
+            "-prescript"
+          ],
+          "takes_arg": true,
+          "text": "script run before analysis"
+        },
+        {
+          "flags": [
+            "-deleteProject"
+          ],
+          "takes_arg": false,
+          "text": "delete the project when finished"
+        },
+        {
+          "flags": [
+            "-log"
+          ],
+          "takes_arg": true,
+          "text": "log file path"
+        },
+        {
+          "flags": [
+            "-noanalysis"
+          ],
+          "takes_arg": false,
+          "text": "import without running analysis"
+        },
+        {
+          "flags": [
+            "-overwrite"
+          ],
+          "takes_arg": false,
+          "text": "overwrite an existing import"
+        },
+        {
+          "flags": [
+            "-processor"
+          ],
+          "takes_arg": true,
+          "text": "force the processor language, e.g. x86:LE:64:default"
+        }
       ],
       "examples": [
-        {"title": "batch-analyze a binary into a temporary project", "cmd": "analyzeHeadless /tmp/ghproj testproj -import suspicious.elf -deleteProject -log ghidra.log"},
-        {"title": "import many binaries for scripted analysis", "cmd": "analyzeHeadless /tmp/ghproj corpus -import /samples/ -recursive"}
+        {
+          "title": "batch-analyze a binary into a temporary project",
+          "cmd": "analyzeHeadless /tmp/ghproj testproj -import suspicious.elf -deleteProject -log ghidra.log"
+        },
+        {
+          "title": "import many binaries for scripted analysis",
+          "cmd": "analyzeHeadless /tmp/ghproj corpus -import /samples/ -recursive"
+        }
       ],
       "inputs": "project directory and name, then -import files",
       "outputs": "analysis stored in the project; script output on stdout/log",
-      "dependencies": ["java (JDK)", "ghidra"],
+      "dependencies": [
+        "java (JDK)",
+        "ghidra"
+      ],
       "errors": [],
-      "related": ["ghidra", "radare2"],
-      "refs": ["https://ghidra-sre.org/InstallationGuide.html"]
+      "related": [
+        "ghidra",
+        "radare2"
+      ],
+      "refs": [
+        "https://ghidra-sre.org/InstallationGuide.html"
+      ]
     },
     {
-      "name": "GDB", "binary": "gdb", "category": "reversing", "prior": 0.8,
+      "name": "GDB",
+      "binary": "gdb",
+      "category": "reversing",
+      "prior": 0.8,
       "description": "The GNU debugger. Runs programs step by step, inspects registers, memory and stack; central to dynamic analysis, exploit development and crash investigation. Often extended by gef/pwndbg/gdb-peda.",
-      "packages": {"debian": "gdb", "arch": "gdb", "fedora": "gdb"},
+      "packages": {
+        "debian": "gdb",
+        "arch": "gdb",
+        "fedora": "gdb"
+      },
       "args": [
-        {"flags": ["-q"], "takes_arg": false, "text": "quiet, no banner"},
-        {"flags": ["-x"], "takes_arg": true, "text": "run gdb commands from this file at startup"},
-        {"flags": ["-ex"], "takes_arg": true, "text": "run one gdb command, e.g. -ex 'break main'"},
-        {"flags": ["--batch"], "takes_arg": false, "text": "run commands then exit, non-interactive"},
-        {"flags": ["-p"], "takes_arg": true, "text": "attach to this process id"},
-        {"flags": ["-c"], "takes_arg": true, "text": "open this core dump file"},
-        {"flags": ["-tui"], "takes_arg": false, "text": "text user interface with source/asm view"},
-        {"flags": ["--args"], "takes_arg": true, "text": "everything after --args is the program and its arguments"}
+        {
+          "flags": [
+            "-q"
+          ],
+          "takes_arg": false,
+          "text": "quiet, no banner"
+        },
+        {
+          "flags": [
+            "-x"
+          ],
+          "takes_arg": true,
+          "text": "run gdb commands from this file at startup"
+        },
+        {
+          "flags": [
+            "-ex"
+          ],
+          "takes_arg": true,
+          "text": "run one gdb command, e.g. -ex 'break main'"
+        },
+        {
+          "flags": [
+            "--batch"
+          ],
+          "takes_arg": false,
+          "text": "run commands then exit, non-interactive"
+        },
+        {
+          "flags": [
+            "-p"
+          ],
+          "takes_arg": true,
+          "text": "attach to this process id"
+        },
+        {
+          "flags": [
+            "-c"
+          ],
+          "takes_arg": true,
+          "text": "open this core dump file"
+        },
+        {
+          "flags": [
+            "-tui"
+          ],
+          "takes_arg": false,
+          "text": "text user interface with source/asm view"
+        },
+        {
+          "flags": [
+            "--args"
+          ],
+          "takes_arg": true,
+          "text": "everything after --args is the program and its arguments"
+        }
       ],
       "examples": [
-        {"title": "debug a program", "cmd": "gdb -q ./vuln", "notes": "inside: break main, run, next/step, info registers, x/32x $rsp, continue, quit"},
-        {"title": "examine a crash core dump", "cmd": "gdb -q ./vuln core", "notes": "bt shows the backtrace at the crash"},
-        {"title": "run gdb commands non-interactively", "cmd": "gdb -q --batch -ex 'break main' -ex run -ex 'info registers' --args ./vuln input.txt"},
-        {"title": "attach to a running process", "cmd": "sudo gdb -p 1234"}
+        {
+          "title": "debug a program",
+          "cmd": "gdb -q ./vuln",
+          "notes": "inside: break main, run, next/step, info registers, x/32x $rsp, continue, quit"
+        },
+        {
+          "title": "examine a crash core dump",
+          "cmd": "gdb -q ./vuln core",
+          "notes": "bt shows the backtrace at the crash"
+        },
+        {
+          "title": "run gdb commands non-interactively",
+          "cmd": "gdb -q --batch -ex 'break main' -ex run -ex 'info registers' --args ./vuln input.txt"
+        },
+        {
+          "title": "attach to a running process",
+          "cmd": "sudo gdb -p 1234"
+        }
       ],
       "inputs": "an executable, optionally core files or a pid; commands at the (gdb) prompt",
       "outputs": "register/memory/stack state on stdout",
       "dependencies": [],
       "errors": [
-        {"error": "ptrace: Operation not permitted when attaching", "solution": "use sudo, or set /proc/sys/kernel/yama/ptrace_scope appropriately"},
-        {"error": "No debugging symbols found", "solution": "the binary is stripped; you can still debug at assembly level with layout asm"}
+        {
+          "error": "ptrace: Operation not permitted when attaching",
+          "solution": "use sudo, or set /proc/sys/kernel/yama/ptrace_scope appropriately"
+        },
+        {
+          "error": "No debugging symbols found",
+          "solution": "the binary is stripped; you can still debug at assembly level with layout asm"
+        }
       ],
-      "related": ["radare2", "pwntools", "checksec"],
-      "refs": ["https://sourceware.org/gdb/documentation/"]
+      "related": [
+        "radare2",
+        "pwntools",
+        "checksec"
+      ],
+      "refs": [
+        "https://sourceware.org/gdb/documentation/"
+      ]
     },
     {
-      "name": "YARA", "binary": "yara", "category": "reversing", "prior": 0.7,
+      "name": "YARA",
+      "binary": "yara",
+      "category": "reversing",
+      "prior": 0.7,
       "description": "Pattern matching for malware researchers. Scans files or processes with rules describing textual or binary patterns to classify and identify malware families.",
-      "packages": {"debian": "yara", "arch": "yara", "fedora": "yara"},
+      "packages": {
+        "debian": "yara",
+        "arch": "yara",
+        "fedora": "yara"
+      },
       "args": [
-        {"flags": ["-r"], "takes_arg": false, "text": "scan directories recursively"},
-        {"flags": ["-w"], "takes_arg": false, "text": "do not warn about rule problems"},
-        {"flags": ["-s"], "takes_arg": false, "text": "print the strings that matched"},
-        {"flags": ["-n"], "takes_arg": false, "text": "print only non-matching results"},
-        {"flags": ["-m"], "takes_arg": false, "text": "print rule metadata"},
-        {"flags": ["-t", "--tag"], "takes_arg": true, "text": "only apply rules with this tag"},
-        {"flags": ["-p"], "takes_arg": true, "text": "number of threads for scanning"},
-        {"flags": ["-C"], "takes_arg": false, "text": "treat rules file as compiled rules"},
-        {"flags": ["-f"], "takes_arg": false, "text": "fast matching mode"}
+        {
+          "flags": [
+            "-r"
+          ],
+          "takes_arg": false,
+          "text": "scan directories recursively"
+        },
+        {
+          "flags": [
+            "-w"
+          ],
+          "takes_arg": false,
+          "text": "do not warn about rule problems"
+        },
+        {
+          "flags": [
+            "-s"
+          ],
+          "takes_arg": false,
+          "text": "print the strings that matched"
+        },
+        {
+          "flags": [
+            "-n"
+          ],
+          "takes_arg": false,
+          "text": "print only non-matching results"
+        },
+        {
+          "flags": [
+            "-m"
+          ],
+          "takes_arg": false,
+          "text": "print rule metadata"
+        },
+        {
+          "flags": [
+            "-t",
+            "--tag"
+          ],
+          "takes_arg": true,
+          "text": "only apply rules with this tag"
+        },
+        {
+          "flags": [
+            "-p"
+          ],
+          "takes_arg": true,
+          "text": "number of threads for scanning"
+        },
+        {
+          "flags": [
+            "-C"
+          ],
+          "takes_arg": false,
+          "text": "treat rules file as compiled rules"
+        },
+        {
+          "flags": [
+            "-f"
+          ],
+          "takes_arg": false,
+          "text": "fast matching mode"
+        }
       ],
       "examples": [
-        {"title": "scan a file with a YARA rule", "cmd": "yara rules.yar suspicious.bin"},
-        {"title": "scan a directory recursively and show matching strings", "cmd": "yara -rs rules.yar /samples/"},
-        {"title": "scan a running process memory", "cmd": "sudo yara rules.yar 1234", "notes": "the target can be a process id"}
+        {
+          "title": "scan a file with a YARA rule",
+          "cmd": "yara rules.yar suspicious.bin"
+        },
+        {
+          "title": "scan a directory recursively and show matching strings",
+          "cmd": "yara -rs rules.yar /samples/"
+        },
+        {
+          "title": "scan a running process memory",
+          "cmd": "sudo yara rules.yar 1234",
+          "notes": "the target can be a process id"
+        }
       ],
       "inputs": "a rules file (.yar) then files, directories or pids",
       "outputs": "rule name + file for each match; matching strings with -s",
       "dependencies": [],
       "errors": [
-        {"error": "error in rule file syntax", "solution": "check the rule compiles standalone; strings and condition sections are required"}
+        {
+          "error": "error in rule file syntax",
+          "solution": "check the rule compiles standalone; strings and condition sections are required"
+        }
       ],
-      "related": ["binwalk", "radare2", "volatility3"],
-      "refs": ["https://yara.readthedocs.io/"]
+      "related": [
+        "binwalk",
+        "radare2",
+        "volatility3"
+      ],
+      "refs": [
+        "https://yara.readthedocs.io/"
+      ]
     },
     {
-      "name": "binwalk", "binary": "binwalk", "category": "reversing", "prior": 0.7,
+      "name": "binwalk",
+      "binary": "binwalk",
+      "category": "reversing",
+      "prior": 0.7,
       "description": "Firmware analysis tool. Identifies embedded files, filesystems and compressed data inside binary images, and extracts them. Standard first step in firmware reverse engineering.",
-      "packages": {"debian": "binwalk", "arch": "binwalk"},
+      "packages": {
+        "debian": "binwalk",
+        "arch": "binwalk"
+      },
       "args": [
-        {"flags": ["-e", "--extract"], "takes_arg": false, "text": "extract known file types found in the image"},
-        {"flags": ["-M", "--matryoshka"], "takes_arg": false, "text": "recursively extract nested files (matryoshka)"},
-        {"flags": ["-E", "--entropy"], "takes_arg": false, "text": "plot entropy; high flat entropy suggests encryption or compression"},
-        {"flags": ["-H", "--heuristic"], "takes_arg": false, "text": "heuristic compression/encryption analysis"},
-        {"flags": ["-B", "--signature"], "takes_arg": false, "text": "scan for common file signatures (the default)"},
-        {"flags": ["-A", "--opcodes"], "takes_arg": false, "text": "scan for architecture-specific executable opcodes"},
-        {"flags": ["-D", "--dd"], "takes_arg": true, "text": "extract a signature type with dd, e.g. -D 'png image:png'"},
-        {"flags": ["-C", "--directory"], "takes_arg": true, "text": "extract into this directory"},
-        {"flags": ["--run-as"], "takes_arg": true, "text": "user to run extraction helpers as"},
-        {"flags": ["-y"], "takes_arg": true, "text": "only scan for this file type, e.g. -y squashfs"}
+        {
+          "flags": [
+            "-e",
+            "--extract"
+          ],
+          "takes_arg": false,
+          "text": "extract known file types found in the image"
+        },
+        {
+          "flags": [
+            "-M",
+            "--matryoshka"
+          ],
+          "takes_arg": false,
+          "text": "recursively extract nested files (matryoshka)"
+        },
+        {
+          "flags": [
+            "-E",
+            "--entropy"
+          ],
+          "takes_arg": false,
+          "text": "plot entropy; high flat entropy suggests encryption or compression"
+        },
+        {
+          "flags": [
+            "-H",
+            "--heuristic"
+          ],
+          "takes_arg": false,
+          "text": "heuristic compression/encryption analysis"
+        },
+        {
+          "flags": [
+            "-B",
+            "--signature"
+          ],
+          "takes_arg": false,
+          "text": "scan for common file signatures (the default)"
+        },
+        {
+          "flags": [
+            "-A",
+            "--opcodes"
+          ],
+          "takes_arg": false,
+          "text": "scan for architecture-specific executable opcodes"
+        },
+        {
+          "flags": [
+            "-D",
+            "--dd"
+          ],
+          "takes_arg": true,
+          "text": "extract a signature type with dd, e.g. -D 'png image:png'"
+        },
+        {
+          "flags": [
+            "-C",
+            "--directory"
+          ],
+          "takes_arg": true,
+          "text": "extract into this directory"
+        },
+        {
+          "flags": [
+            "--run-as"
+          ],
+          "takes_arg": true,
+          "text": "user to run extraction helpers as"
+        },
+        {
+          "flags": [
+            "-y"
+          ],
+          "takes_arg": true,
+          "text": "only scan for this file type, e.g. -y squashfs"
+        }
       ],
       "examples": [
-        {"title": "list what is inside a firmware image", "cmd": "binwalk firmware.bin"},
-        {"title": "extract everything found in the image", "cmd": "binwalk -e firmware.bin", "notes": "creates _firmware.bin.extracted/ next to the input"},
-        {"title": "recursively extract nested layers", "cmd": "binwalk -eM firmware.bin"},
-        {"title": "check whether parts are encrypted or compressed", "cmd": "binwalk -E firmware.bin"}
+        {
+          "title": "list what is inside a firmware image",
+          "cmd": "binwalk firmware.bin"
+        },
+        {
+          "title": "extract everything found in the image",
+          "cmd": "binwalk -e firmware.bin",
+          "notes": "creates _firmware.bin.extracted/ next to the input"
+        },
+        {
+          "title": "recursively extract nested layers",
+          "cmd": "binwalk -eM firmware.bin"
+        },
+        {
+          "title": "check whether parts are encrypted or compressed",
+          "cmd": "binwalk -E firmware.bin"
+        }
       ],
       "inputs": "firmware images or any binary file as positional arguments",
       "outputs": "signature table of offsets and types; extracted files under _<name>.extracted/",
-      "dependencies": ["python3"],
-      "errors": [
-        {"error": "extractor errors or no files extracted", "solution": "install extraction helpers (squashfs-tools, sasquatch, jefferson); some signatures are false positives, check entropy first"}
+      "dependencies": [
+        "python3"
       ],
-      "related": ["foremost", "yara", "radare2"],
-      "refs": ["https://github.com/ReFirmLabs/binwalk"]
+      "errors": [
+        {
+          "error": "extractor errors or no files extracted",
+          "solution": "install extraction helpers (squashfs-tools, sasquatch, jefferson); some signatures are false positives, check entropy first"
+        }
+      ],
+      "related": [
+        "foremost",
+        "yara",
+        "radare2"
+      ],
+      "refs": [
+        "https://github.com/ReFirmLabs/binwalk"
+      ]
     },
     {
-      "name": "UPX", "binary": "upx", "category": "reversing", "prior": 0.5,
+      "name": "UPX",
+      "binary": "upx",
+      "category": "reversing",
+      "prior": 0.5,
       "description": "Executable packer/compressor. Compresses executables so they decompress at runtime; both a legitimate size tool and a common malware packing step. Can decompress (-d) its own packed binaries.",
-      "packages": {"debian": "upx-ucl", "arch": "upx", "fedora": "upx"},
+      "packages": {
+        "debian": "upx-ucl",
+        "arch": "upx",
+        "fedora": "upx"
+      },
       "args": [
-        {"flags": ["-d"], "takes_arg": false, "text": "decompress/unpack a packed executable"},
-        {"flags": ["-t"], "takes_arg": false, "text": "test the integrity of a packed file"},
-        {"flags": ["-l"], "takes_arg": false, "text": "list compression information"},
-        {"flags": ["-1"], "takes_arg": false, "text": "fastest compression"},
-        {"flags": ["-9"], "takes_arg": false, "text": "best compression"},
-        {"flags": ["--best"], "takes_arg": false, "text": "best compression (slow)"},
-        {"flags": ["-o"], "takes_arg": true, "text": "write output to this file instead of overwriting"},
-        {"flags": ["-k"], "takes_arg": false, "text": "keep a backup of the input file"},
-        {"flags": ["-q"], "takes_arg": false, "text": "quiet output"}
+        {
+          "flags": [
+            "-d"
+          ],
+          "takes_arg": false,
+          "text": "decompress/unpack a packed executable"
+        },
+        {
+          "flags": [
+            "-t"
+          ],
+          "takes_arg": false,
+          "text": "test the integrity of a packed file"
+        },
+        {
+          "flags": [
+            "-l"
+          ],
+          "takes_arg": false,
+          "text": "list compression information"
+        },
+        {
+          "flags": [
+            "-1"
+          ],
+          "takes_arg": false,
+          "text": "fastest compression"
+        },
+        {
+          "flags": [
+            "-9"
+          ],
+          "takes_arg": false,
+          "text": "best compression"
+        },
+        {
+          "flags": [
+            "--best"
+          ],
+          "takes_arg": false,
+          "text": "best compression (slow)"
+        },
+        {
+          "flags": [
+            "-o"
+          ],
+          "takes_arg": true,
+          "text": "write output to this file instead of overwriting"
+        },
+        {
+          "flags": [
+            "-k"
+          ],
+          "takes_arg": false,
+          "text": "keep a backup of the input file"
+        },
+        {
+          "flags": [
+            "-q"
+          ],
+          "takes_arg": false,
+          "text": "quiet output"
+        }
       ],
       "examples": [
-        {"title": "check if a binary is UPX packed", "cmd": "upx -l suspicious.elf", "notes": "fails if not packed; Detect It Easy or file also show UPX packing"},
-        {"title": "unpack a UPX-packed binary", "cmd": "upx -d suspicious.elf -o unpacked.elf", "notes": "only unpacks genuine UPX packing; modified UPX headers defeat this"}
+        {
+          "title": "check if a binary is UPX packed",
+          "cmd": "upx -l suspicious.elf",
+          "notes": "fails if not packed; Detect It Easy or file also show UPX packing"
+        },
+        {
+          "title": "unpack a UPX-packed binary",
+          "cmd": "upx -d suspicious.elf -o unpacked.elf",
+          "notes": "only unpacks genuine UPX packing; modified UPX headers defeat this"
+        }
       ],
       "inputs": "executable files as positional arguments",
       "outputs": "overwrites input when packing/unpacking unless -o is given",
       "dependencies": [],
       "errors": [
-        {"error": "NotPackedException / not packed by UPX", "solution": "the binary is not UPX packed, or headers were tampered with; manual unpacking in a debugger may be needed"}
+        {
+          "error": "NotPackedException / not packed by UPX",
+          "solution": "the binary is not UPX packed, or headers were tampered with; manual unpacking in a debugger may be needed"
+        }
       ],
-      "related": ["binwalk", "die"],
-      "refs": ["https://upx.github.io/"]
+      "related": [
+        "binwalk",
+        "die"
+      ],
+      "refs": [
+        "https://upx.github.io/"
+      ]
     },
     {
-      "name": "Detect It Easy", "binary": "diec", "category": "reversing", "prior": 0.4,
+      "name": "Detect It Easy",
+      "binary": "diec",
+      "category": "reversing",
+      "prior": 0.4,
       "description": "File type and packer/protector identifier. Recognizes compilers, packers, protectors and file formats of executables; diec is the console version, die the GUI.",
-      "packages": {"debian": "detect-it-easy"},
+      "packages": {
+        "debian": "detect-it-easy"
+      },
       "args": [
-        {"flags": ["-j", "--json"], "takes_arg": false, "text": "output results as JSON"},
-        {"flags": ["-r", "--recursive"], "takes_arg": false, "text": "scan directories recursively"},
-        {"flags": ["-a", "--alltypes"], "takes_arg": false, "text": "scan with all type detection"},
-        {"flags": ["-e", "--entropy"], "takes_arg": false, "text": "show entropy information"},
-        {"flags": ["-v", "--verbose"], "takes_arg": false, "text": "verbose output"}
+        {
+          "flags": [
+            "-j",
+            "--json"
+          ],
+          "takes_arg": false,
+          "text": "output results as JSON"
+        },
+        {
+          "flags": [
+            "-r",
+            "--recursive"
+          ],
+          "takes_arg": false,
+          "text": "scan directories recursively"
+        },
+        {
+          "flags": [
+            "-a",
+            "--alltypes"
+          ],
+          "takes_arg": false,
+          "text": "scan with all type detection"
+        },
+        {
+          "flags": [
+            "-e",
+            "--entropy"
+          ],
+          "takes_arg": false,
+          "text": "show entropy information"
+        },
+        {
+          "flags": [
+            "-v",
+            "--verbose"
+          ],
+          "takes_arg": false,
+          "text": "verbose output"
+        }
       ],
       "examples": [
-        {"title": "identify what a binary is packed or compiled with", "cmd": "diec suspicious.elf"},
-        {"title": "scan with entropy information", "cmd": "diec -e suspicious.elf"}
+        {
+          "title": "identify what a binary is packed or compiled with",
+          "cmd": "diec suspicious.elf"
+        },
+        {
+          "title": "scan with entropy information",
+          "cmd": "diec -e suspicious.elf"
+        }
       ],
       "inputs": "files as positional arguments",
       "outputs": "detected types, packers and compilers; JSON with -j",
       "dependencies": [],
       "errors": [],
-      "related": ["upx", "binwalk", "file"],
-      "refs": ["https://github.com/horsicq/Detect-It-Easy"]
+      "related": [
+        "upx",
+        "binwalk",
+        "file"
+      ],
+      "refs": [
+        "https://github.com/horsicq/Detect-It-Easy"
+      ]
+    },
+    {
+      "name": "apktool",
+      "binary": "apktool",
+      "category": "reversing",
+      "prior": 0.7,
+      "description": "Reverse-engineers Android APKs: decodes resources and disassembles dex to smali, and rebuilds modified APKs.",
+      "packages": {
+        "debian": "apktool"
+      },
+      "args": [
+        {
+          "flags": [
+            "d",
+            "decode"
+          ],
+          "takes_arg": false,
+          "text": "verb: decode an APK"
+        },
+        {
+          "flags": [
+            "b",
+            "build"
+          ],
+          "takes_arg": false,
+          "text": "verb: rebuild a decoded directory"
+        },
+        {
+          "flags": [
+            "-o"
+          ],
+          "takes_arg": true,
+          "text": "output directory/file"
+        },
+        {
+          "flags": [
+            "-f"
+          ],
+          "takes_arg": false,
+          "text": "force: delete the destination first"
+        },
+        {
+          "flags": [
+            "-r"
+          ],
+          "takes_arg": false,
+          "text": "keep original resources"
+        },
+        {
+          "flags": [
+            "-s"
+          ],
+          "takes_arg": false,
+          "text": "keep original dex (no smali)"
+        }
+      ],
+      "examples": [
+        {
+          "title": "decode an APK",
+          "cmd": "apktool d app.apk -o app-src"
+        },
+        {
+          "title": "rebuild after edits",
+          "cmd": "apktool b app-src -o app-patched.apk"
+        }
+      ],
+      "inputs": "an APK or decoded directory",
+      "outputs": "decoded resources plus smali, or a rebuilt APK",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "jadx"
+      ],
+      "refs": [
+        "https://apktool.org/"
+      ]
+    },
+    {
+      "name": "jadx",
+      "binary": "jadx",
+      "category": "reversing",
+      "prior": 0.7,
+      "description": "Dex-to-Java decompiler: reads APKs and dex files straight into readable Java source, on the CLI or in jadx-gui.",
+      "packages": {
+        "debian": "jadx"
+      },
+      "args": [
+        {
+          "flags": [
+            "-d"
+          ],
+          "takes_arg": true,
+          "text": "output directory"
+        },
+        {
+          "flags": [
+            "--no-res"
+          ],
+          "takes_arg": false,
+          "text": "skip resources"
+        },
+        {
+          "flags": [
+            "--no-src"
+          ],
+          "takes_arg": false,
+          "text": "skip sources"
+        },
+        {
+          "flags": [
+            "-j"
+          ],
+          "takes_arg": true,
+          "text": "worker threads"
+        },
+        {
+          "flags": [
+            "--show-bad-code"
+          ],
+          "takes_arg": false,
+          "text": "emit code even where decompilation fails"
+        }
+      ],
+      "examples": [
+        {
+          "title": "decompile an APK to Java",
+          "cmd": "jadx -d app-java app.apk"
+        }
+      ],
+      "inputs": "an APK or dex file",
+      "outputs": "a Java source tree",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "apktool"
+      ],
+      "refs": [
+        "https://github.com/skylot/jadx"
+      ]
+    },
+    {
+      "name": "rizin",
+      "binary": "rizin",
+      "category": "reversing",
+      "prior": 0.6,
+      "description": "The maintained radare2 fork: interactive disassembler with analysis, debugging and the rz- family of binary inspection tools (rz-bin, rz-asm, rz-diff...).",
+      "packages": {
+        "debian": "rizin"
+      },
+      "args": [
+        {
+          "flags": [
+            "-A"
+          ],
+          "takes_arg": false,
+          "text": "run full analysis on open"
+        },
+        {
+          "flags": [
+            "-w"
+          ],
+          "takes_arg": false,
+          "text": "open in write mode"
+        },
+        {
+          "flags": [
+            "-c"
+          ],
+          "takes_arg": true,
+          "text": "run these commands then exit"
+        },
+        {
+          "flags": [
+            "-qq"
+          ],
+          "takes_arg": false,
+          "text": "quiet mode"
+        },
+        {
+          "flags": [
+            "-z"
+          ],
+          "takes_arg": false,
+          "text": "only basic analysis: strings, imports, symbols"
+        }
+      ],
+      "examples": [
+        {
+          "title": "analyze and open interactively",
+          "cmd": "rizin -A suspicious.bin"
+        },
+        {
+          "title": "print functions non-interactively",
+          "cmd": "rizin -A -c 'afl' suspicious.bin"
+        }
+      ],
+      "inputs": "a binary, with r2-style commands inside",
+      "outputs": "disassembly, analysis and inspection output",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "radare2",
+        "cutter"
+      ],
+      "refs": [
+        "https://rizin.re/"
+      ]
     }
   ]
 }

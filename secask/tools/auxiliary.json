@@ -416,7 +416,7 @@
       "binary": "capinfos",
       "category": "network",
       "prior": 0.4,
-      "description": "Wireshark suite utility: prints metadata about capture files \u00e2\u20ac\u201d format, packet count, duration, interfaces, statistics.",
+      "description": "Wireshark suite utility: prints metadata about capture files â€” format, packet count, duration, interfaces, statistics.",
       "packages": {
         "debian": "wireshark-common",
         "arch": "wireshark-cli",
@@ -768,57 +768,6 @@
       ],
       "refs": [
         "https://plaso.readthedocs.io/"
-      ]
-    },
-    {
-      "name": "hcxpcapngtool",
-      "binary": "hcxpcapngtool",
-      "category": "wireless",
-      "prior": 0.3,
-      "description": "hcxtools converter: turns WiFi captures into hashcat's 22000 format for WPA cracking with hashcat instead of aircrack-ng.",
-      "packages": {
-        "debian": "hcxtools",
-        "arch": "hcxtools"
-      },
-      "args": [
-        {
-          "flags": [
-            "-o"
-          ],
-          "takes_arg": true,
-          "text": "output file in hashcat 22000 format"
-        },
-        {
-          "flags": [
-            "-E"
-          ],
-          "takes_arg": true,
-          "text": "output ESSID list"
-        },
-        {
-          "flags": [
-            "-k"
-          ],
-          "takes_arg": true,
-          "text": "output detected client/device info"
-        }
-      ],
-      "examples": [
-        {
-          "title": "convert a capture for hashcat cracking",
-          "cmd": "hcxpcapngtool -o capture.hc22000 capture.pcapng && hashcat -m 22000 capture.hc22000 /usr/share/wordlists/rockyou.txt"
-        }
-      ],
-      "inputs": "pcap/pcapng capture files",
-      "outputs": "hashcat 22000 format hashes",
-      "dependencies": [],
-      "errors": [],
-      "related": [
-        "aircrack-ng",
-        "hashcat"
-      ],
-      "refs": [
-        "https://github.com/ZerBea/hcxtools"
       ]
     }
   ]

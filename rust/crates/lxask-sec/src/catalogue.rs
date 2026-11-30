@@ -11,6 +11,8 @@ use serde::Deserialize;
 /// the multi-tool recipes; everything else is one category's tools.
 const FILES: &[&str] = &[
     include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../secask/tools/recon.json")),
+    include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../secask/tools/activedirectory.json")),
+    include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../secask/tools/pivoting.json")),
     include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../secask/tools/web.json")),
     include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../secask/tools/password.json")),
     include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../secask/tools/reversing.json")),
@@ -147,7 +149,7 @@ impl Catalogue {
     /// The categories whose tools scan, attack or intrude rather than analyze: what the
     /// authorization note is for.
     pub fn intrusive_categories() -> &'static [&'static str] {
-        &["recon", "web", "password", "exploit", "wireless"]
+        &["recon", "web", "password", "exploit", "wireless", "activedirectory", "pivoting"]
     }
 }
 

@@ -2,277 +2,1372 @@
   "category": "recon",
   "tools": [
     {
-      "name": "nmap", "binary": "nmap", "category": "recon", "prior": 1.0,
+      "name": "nmap",
+      "binary": "nmap",
+      "category": "recon",
+      "prior": 1.0,
       "description": "Network exploration and port scanner. Discovers hosts, open ports, running services and their versions, operating systems, and runs script scans against targets.",
-      "packages": {"debian": "nmap", "arch": "nmap", "fedora": "nmap"},
+      "packages": {
+        "debian": "nmap",
+        "arch": "nmap",
+        "fedora": "nmap"
+      },
       "args": [
-        {"flags": ["-sS"], "takes_arg": false, "text": "SYN scan (stealthy half-open scan, the default with root)"},
-        {"flags": ["-sT"], "takes_arg": false, "text": "TCP connect scan (default without root privileges)"},
-        {"flags": ["-sU"], "takes_arg": false, "text": "UDP scan"},
-        {"flags": ["-sV"], "takes_arg": false, "text": "probe open ports to determine service and version info"},
-        {"flags": ["-sC"], "takes_arg": false, "text": "run the default set of safe scripts (equivalent to --script=default)"},
-        {"flags": ["-O"], "takes_arg": false, "text": "enable operating system detection"},
-        {"flags": ["-A"], "takes_arg": false, "text": "aggressive scan: OS detection, version detection, scripts and traceroute"},
-        {"flags": ["-p"], "takes_arg": true, "text": "port range, e.g. -p 22,80,443 or -p 1-1000"},
-        {"flags": ["-p-"], "takes_arg": false, "text": "scan all 65535 ports"},
-        {"flags": ["--top-ports"], "takes_arg": true, "text": "scan the N most common ports"},
-        {"flags": ["-F"], "takes_arg": false, "text": "fast scan, fewer ports than the default"},
-        {"flags": ["-sn"], "takes_arg": false, "text": "ping scan: discover hosts only, no port scan"},
-        {"flags": ["-Pn"], "takes_arg": false, "text": "treat all hosts as online, skip host discovery"},
-        {"flags": ["-n"], "takes_arg": false, "text": "never do DNS resolution"},
-        {"flags": ["-iL"], "takes_arg": true, "text": "read targets from a file, one per line"},
-        {"flags": ["--exclude"], "takes_arg": true, "text": "exclude hosts or networks from the scan"},
-        {"flags": ["-oN"], "takes_arg": true, "text": "write normal output to a file"},
-        {"flags": ["-oX"], "takes_arg": true, "text": "write XML output to a file"},
-        {"flags": ["-oG"], "takes_arg": true, "text": "write greppable output to a file"},
-        {"flags": ["-oA"], "takes_arg": true, "text": "write output in all three formats using this basename"},
-        {"flags": ["-T"], "takes_arg": true, "text": "timing template 0 (paranoid) to 5 (insane), e.g. -T4"},
-        {"flags": ["--min-rate"], "takes_arg": true, "text": "send packets no slower than this many per second"},
-        {"flags": ["--max-rate"], "takes_arg": true, "text": "send packets no faster than this many per second"},
-        {"flags": ["--script"], "takes_arg": true, "text": "run NSE scripts by name, category or wildcard, e.g. --script vuln"},
-        {"flags": ["--script-args"], "takes_arg": true, "text": "pass arguments to NSE scripts"},
-        {"flags": ["--open"], "takes_arg": false, "text": "only show open (or possibly open) ports"},
-        {"flags": ["--traceroute"], "takes_arg": false, "text": "trace the network path to each host"},
-        {"flags": ["-v"], "takes_arg": false, "text": "increase verbosity; -vv for more"},
-        {"flags": ["-6"], "takes_arg": false, "text": "enable IPv6 scanning"},
-        {"flags": ["--host-timeout"], "takes_arg": true, "text": "give up on a target after this long, e.g. 10m"}
+        {
+          "flags": [
+            "-sS"
+          ],
+          "takes_arg": false,
+          "text": "SYN scan (stealthy half-open scan, the default with root)"
+        },
+        {
+          "flags": [
+            "-sT"
+          ],
+          "takes_arg": false,
+          "text": "TCP connect scan (default without root privileges)"
+        },
+        {
+          "flags": [
+            "-sU"
+          ],
+          "takes_arg": false,
+          "text": "UDP scan"
+        },
+        {
+          "flags": [
+            "-sV"
+          ],
+          "takes_arg": false,
+          "text": "probe open ports to determine service and version info"
+        },
+        {
+          "flags": [
+            "-sC"
+          ],
+          "takes_arg": false,
+          "text": "run the default set of safe scripts (equivalent to --script=default)"
+        },
+        {
+          "flags": [
+            "-O"
+          ],
+          "takes_arg": false,
+          "text": "enable operating system detection"
+        },
+        {
+          "flags": [
+            "-A"
+          ],
+          "takes_arg": false,
+          "text": "aggressive scan: OS detection, version detection, scripts and traceroute"
+        },
+        {
+          "flags": [
+            "-p"
+          ],
+          "takes_arg": true,
+          "text": "port range, e.g. -p 22,80,443 or -p 1-1000"
+        },
+        {
+          "flags": [
+            "-p-"
+          ],
+          "takes_arg": false,
+          "text": "scan all 65535 ports"
+        },
+        {
+          "flags": [
+            "--top-ports"
+          ],
+          "takes_arg": true,
+          "text": "scan the N most common ports"
+        },
+        {
+          "flags": [
+            "-F"
+          ],
+          "takes_arg": false,
+          "text": "fast scan, fewer ports than the default"
+        },
+        {
+          "flags": [
+            "-sn"
+          ],
+          "takes_arg": false,
+          "text": "ping scan: discover hosts only, no port scan"
+        },
+        {
+          "flags": [
+            "-Pn"
+          ],
+          "takes_arg": false,
+          "text": "treat all hosts as online, skip host discovery"
+        },
+        {
+          "flags": [
+            "-n"
+          ],
+          "takes_arg": false,
+          "text": "never do DNS resolution"
+        },
+        {
+          "flags": [
+            "-iL"
+          ],
+          "takes_arg": true,
+          "text": "read targets from a file, one per line"
+        },
+        {
+          "flags": [
+            "--exclude"
+          ],
+          "takes_arg": true,
+          "text": "exclude hosts or networks from the scan"
+        },
+        {
+          "flags": [
+            "-oN"
+          ],
+          "takes_arg": true,
+          "text": "write normal output to a file"
+        },
+        {
+          "flags": [
+            "-oX"
+          ],
+          "takes_arg": true,
+          "text": "write XML output to a file"
+        },
+        {
+          "flags": [
+            "-oG"
+          ],
+          "takes_arg": true,
+          "text": "write greppable output to a file"
+        },
+        {
+          "flags": [
+            "-oA"
+          ],
+          "takes_arg": true,
+          "text": "write output in all three formats using this basename"
+        },
+        {
+          "flags": [
+            "-T"
+          ],
+          "takes_arg": true,
+          "text": "timing template 0 (paranoid) to 5 (insane), e.g. -T4"
+        },
+        {
+          "flags": [
+            "--min-rate"
+          ],
+          "takes_arg": true,
+          "text": "send packets no slower than this many per second"
+        },
+        {
+          "flags": [
+            "--max-rate"
+          ],
+          "takes_arg": true,
+          "text": "send packets no faster than this many per second"
+        },
+        {
+          "flags": [
+            "--script"
+          ],
+          "takes_arg": true,
+          "text": "run NSE scripts by name, category or wildcard, e.g. --script vuln"
+        },
+        {
+          "flags": [
+            "--script-args"
+          ],
+          "takes_arg": true,
+          "text": "pass arguments to NSE scripts"
+        },
+        {
+          "flags": [
+            "--open"
+          ],
+          "takes_arg": false,
+          "text": "only show open (or possibly open) ports"
+        },
+        {
+          "flags": [
+            "--traceroute"
+          ],
+          "takes_arg": false,
+          "text": "trace the network path to each host"
+        },
+        {
+          "flags": [
+            "-v"
+          ],
+          "takes_arg": false,
+          "text": "increase verbosity; -vv for more"
+        },
+        {
+          "flags": [
+            "-6"
+          ],
+          "takes_arg": false,
+          "text": "enable IPv6 scanning"
+        },
+        {
+          "flags": [
+            "--host-timeout"
+          ],
+          "takes_arg": true,
+          "text": "give up on a target after this long, e.g. 10m"
+        }
       ],
       "examples": [
-        {"title": "scan a network for open ports and identify running services", "cmd": "nmap -sV -sC -oN scan.txt 192.168.1.0/24", "notes": "writes results to scan.txt; needs no root on most systems but -sS SYN scan is default with root"},
-        {"title": "scan the most common ports of a single host quickly", "cmd": "nmap -F 192.168.1.10"},
-        {"title": "scan all ports of a host with service detection", "cmd": "nmap -p- -sV --min-rate 1000 10.0.0.5"},
-        {"title": "discover live hosts on a network without port scanning", "cmd": "nmap -sn 192.168.1.0/24"},
-        {"title": "detect the operating system and services of a target", "cmd": "sudo nmap -O -sV 192.168.1.10", "notes": "OS detection requires root"},
-        {"title": "scan specific ports", "cmd": "nmap -p 22,80,443 192.168.1.10"},
-        {"title": "scan targets listed in a file", "cmd": "nmap -iL targets.txt -oA results"},
-        {"title": "check hosts for known vulnerabilities with scripts", "cmd": "nmap --script vuln 192.168.1.10", "notes": "slow and noisy; only against authorized systems"}
+        {
+          "title": "scan a network for open ports and identify running services",
+          "cmd": "nmap -sV -sC -oN scan.txt 192.168.1.0/24",
+          "notes": "writes results to scan.txt; needs no root on most systems but -sS SYN scan is default with root"
+        },
+        {
+          "title": "scan the most common ports of a single host quickly",
+          "cmd": "nmap -F 192.168.1.10"
+        },
+        {
+          "title": "scan all ports of a host with service detection",
+          "cmd": "nmap -p- -sV --min-rate 1000 10.0.0.5"
+        },
+        {
+          "title": "discover live hosts on a network without port scanning",
+          "cmd": "nmap -sn 192.168.1.0/24"
+        },
+        {
+          "title": "detect the operating system and services of a target",
+          "cmd": "sudo nmap -O -sV 192.168.1.10",
+          "notes": "OS detection requires root"
+        },
+        {
+          "title": "scan specific ports",
+          "cmd": "nmap -p 22,80,443 192.168.1.10"
+        },
+        {
+          "title": "scan targets listed in a file",
+          "cmd": "nmap -iL targets.txt -oA results"
+        },
+        {
+          "title": "check hosts for known vulnerabilities with scripts",
+          "cmd": "nmap --script vuln 192.168.1.10",
+          "notes": "slow and noisy; only against authorized systems"
+        }
       ],
       "inputs": "hostnames, IP addresses, or CIDR ranges as positional arguments; target lists via -iL",
       "outputs": "interactive console report; files with -oN (text), -oX (XML), -oG (greppable), -oA (all)",
       "dependencies": [],
       "errors": [
-        {"error": "You requested a scan type which requires root privileges", "solution": "run with sudo; SYN scan and OS detection need raw packet access"},
-        {"error": "Note: Host seems down", "solution": "the host may block ping probes; retry with -Pn to scan anyway"},
-        {"error": "Failed to resolve hostname", "solution": "check the target name, or use -n with IP addresses"}
+        {
+          "error": "You requested a scan type which requires root privileges",
+          "solution": "run with sudo; SYN scan and OS detection need raw packet access"
+        },
+        {
+          "error": "Note: Host seems down",
+          "solution": "the host may block ping probes; retry with -Pn to scan anyway"
+        },
+        {
+          "error": "Failed to resolve hostname",
+          "solution": "check the target name, or use -n with IP addresses"
+        }
       ],
-      "related": ["masscan", "rustscan", "naabu"],
-      "refs": ["https://nmap.org/book/man.html"]
+      "related": [
+        "masscan",
+        "rustscan",
+        "naabu"
+      ],
+      "refs": [
+        "https://nmap.org/book/man.html"
+      ]
     },
     {
-      "name": "masscan", "binary": "masscan", "category": "recon", "prior": 0.6,
+      "name": "masscan",
+      "binary": "masscan",
+      "category": "recon",
+      "prior": 0.6,
       "description": "Very fast TCP port scanner that transmits raw packets asynchronously. Can scan large networks or the whole Internet in minutes; results are less detailed than nmap.",
-      "packages": {"debian": "masscan", "arch": "masscan", "fedora": "masscan"},
+      "packages": {
+        "debian": "masscan",
+        "arch": "masscan",
+        "fedora": "masscan"
+      },
       "args": [
-        {"flags": ["-p", "--ports"], "takes_arg": true, "text": "ports to scan, e.g. -p80 or -p1-65535 or -pU:53 for UDP"},
-        {"flags": ["--rate"], "takes_arg": true, "text": "packets per second to transmit, e.g. --rate 10000"},
-        {"flags": ["-iL"], "takes_arg": true, "text": "read targets from a file"},
-        {"flags": ["--excludefile"], "takes_arg": true, "text": "file of ranges to exclude from the scan"},
-        {"flags": ["-oX"], "takes_arg": true, "text": "write XML output to a file"},
-        {"flags": ["-oJ"], "takes_arg": true, "text": "write JSON output to a file"},
-        {"flags": ["-oL"], "takes_arg": true, "text": "write simple list output to a file"},
-        {"flags": ["--banners"], "takes_arg": false, "text": "grab simple banners from open ports"},
-        {"flags": ["-e"], "takes_arg": true, "text": "network interface to use"},
-        {"flags": ["--wait"], "takes_arg": true, "text": "seconds to wait for responses after transmitting"},
-        {"flags": ["--ping"], "takes_arg": false, "text": "include ICMP echo requests in host discovery"},
-        {"flags": ["--open-only"], "takes_arg": false, "text": "report only open ports"}
+        {
+          "flags": [
+            "-p",
+            "--ports"
+          ],
+          "takes_arg": true,
+          "text": "ports to scan, e.g. -p80 or -p1-65535 or -pU:53 for UDP"
+        },
+        {
+          "flags": [
+            "--rate"
+          ],
+          "takes_arg": true,
+          "text": "packets per second to transmit, e.g. --rate 10000"
+        },
+        {
+          "flags": [
+            "-iL"
+          ],
+          "takes_arg": true,
+          "text": "read targets from a file"
+        },
+        {
+          "flags": [
+            "--excludefile"
+          ],
+          "takes_arg": true,
+          "text": "file of ranges to exclude from the scan"
+        },
+        {
+          "flags": [
+            "-oX"
+          ],
+          "takes_arg": true,
+          "text": "write XML output to a file"
+        },
+        {
+          "flags": [
+            "-oJ"
+          ],
+          "takes_arg": true,
+          "text": "write JSON output to a file"
+        },
+        {
+          "flags": [
+            "-oL"
+          ],
+          "takes_arg": true,
+          "text": "write simple list output to a file"
+        },
+        {
+          "flags": [
+            "--banners"
+          ],
+          "takes_arg": false,
+          "text": "grab simple banners from open ports"
+        },
+        {
+          "flags": [
+            "-e"
+          ],
+          "takes_arg": true,
+          "text": "network interface to use"
+        },
+        {
+          "flags": [
+            "--wait"
+          ],
+          "takes_arg": true,
+          "text": "seconds to wait for responses after transmitting"
+        },
+        {
+          "flags": [
+            "--ping"
+          ],
+          "takes_arg": false,
+          "text": "include ICMP echo requests in host discovery"
+        },
+        {
+          "flags": [
+            "--open-only"
+          ],
+          "takes_arg": false,
+          "text": "report only open ports"
+        }
       ],
       "examples": [
-        {"title": "scan a subnet for web servers very fast", "cmd": "sudo masscan -p80,443 192.168.1.0/24 --rate 1000"},
-        {"title": "scan all TCP ports of one host", "cmd": "sudo masscan -p1-65535 10.0.0.5 --rate 5000"},
-        {"title": "scan with banner grabbing and JSON output", "cmd": "sudo masscan -p22,80,443 10.0.0.0/24 --banners -oJ results.json"}
+        {
+          "title": "scan a subnet for web servers very fast",
+          "cmd": "sudo masscan -p80,443 192.168.1.0/24 --rate 1000"
+        },
+        {
+          "title": "scan all TCP ports of one host",
+          "cmd": "sudo masscan -p1-65535 10.0.0.5 --rate 5000"
+        },
+        {
+          "title": "scan with banner grabbing and JSON output",
+          "cmd": "sudo masscan -p22,80,443 10.0.0.0/24 --banners -oJ results.json"
+        }
       ],
       "inputs": "IP addresses or ranges as positional arguments; never resolves hostnames well, prefer IPs",
       "outputs": "console lines of discovered ports; files with -oX/-oJ/-oL",
-      "dependencies": ["libpcap"],
-      "errors": [
-        {"error": "FAIL: raw socket operation requires root", "solution": "run with sudo; masscan needs raw packet access"},
-        {"error": "scanning too fast causes missed ports", "solution": "lower --rate; high rates overwhelm small networks or drop results"}
+      "dependencies": [
+        "libpcap"
       ],
-      "related": ["nmap", "rustscan", "naabu"],
-      "refs": ["https://github.com/robertdavidgraham/masscan"]
+      "errors": [
+        {
+          "error": "FAIL: raw socket operation requires root",
+          "solution": "run with sudo; masscan needs raw packet access"
+        },
+        {
+          "error": "scanning too fast causes missed ports",
+          "solution": "lower --rate; high rates overwhelm small networks or drop results"
+        }
+      ],
+      "related": [
+        "nmap",
+        "rustscan",
+        "naabu"
+      ],
+      "refs": [
+        "https://github.com/robertdavidgraham/masscan"
+      ]
     },
     {
-      "name": "rustscan", "binary": "rustscan", "category": "recon", "prior": 0.5,
+      "name": "rustscan",
+      "binary": "rustscan",
+      "category": "recon",
+      "prior": 0.5,
       "description": "Fast port scanner written in Rust, designed to pipe results into nmap. Scans all ports quickly, then optionally runs nmap scripts against the open ports found.",
-      "packages": {"debian": "rustscan", "arch": "rustscan"},
+      "packages": {
+        "debian": "rustscan",
+        "arch": "rustscan"
+      },
       "args": [
-        {"flags": ["-a", "--addresses"], "takes_arg": true, "text": "comma-separated addresses or a file of targets"},
-        {"flags": ["-p", "--ports"], "takes_arg": true, "text": "ports to scan, comma separated"},
-        {"flags": ["-r", "--range"], "takes_arg": true, "text": "port range, e.g. -r 1-65535"},
-        {"flags": ["-b", "--batch-size"], "takes_arg": true, "text": "batch size for port scanning, lower it for accuracy"},
-        {"flags": ["-t", "--timeout"], "takes_arg": true, "text": "timeout per port in milliseconds"},
-        {"flags": ["--tries"], "takes_arg": true, "text": "attempts per port before giving up"},
-        {"flags": ["-u", "--ulimit"], "takes_arg": true, "text": "automatically increasing ulimit value for open files"},
-        {"flags": ["-g", "--greppable"], "takes_arg": false, "text": "greppable output, only ports"},
-        {"flags": ["--scan-order"], "takes_arg": true, "text": "scan order: serial or random"},
-        {"flags": ["--accessible"], "takes_arg": false, "text": "accessible mode, turns off features that negatively affect screen readers"},
-        {"flags": ["--"], "takes_arg": true, "text": "everything after -- is passed to nmap, e.g. -- -sC -sV"}
+        {
+          "flags": [
+            "-a",
+            "--addresses"
+          ],
+          "takes_arg": true,
+          "text": "comma-separated addresses or a file of targets"
+        },
+        {
+          "flags": [
+            "-p",
+            "--ports"
+          ],
+          "takes_arg": true,
+          "text": "ports to scan, comma separated"
+        },
+        {
+          "flags": [
+            "-r",
+            "--range"
+          ],
+          "takes_arg": true,
+          "text": "port range, e.g. -r 1-65535"
+        },
+        {
+          "flags": [
+            "-b",
+            "--batch-size"
+          ],
+          "takes_arg": true,
+          "text": "batch size for port scanning, lower it for accuracy"
+        },
+        {
+          "flags": [
+            "-t",
+            "--timeout"
+          ],
+          "takes_arg": true,
+          "text": "timeout per port in milliseconds"
+        },
+        {
+          "flags": [
+            "--tries"
+          ],
+          "takes_arg": true,
+          "text": "attempts per port before giving up"
+        },
+        {
+          "flags": [
+            "-u",
+            "--ulimit"
+          ],
+          "takes_arg": true,
+          "text": "automatically increasing ulimit value for open files"
+        },
+        {
+          "flags": [
+            "-g",
+            "--greppable"
+          ],
+          "takes_arg": false,
+          "text": "greppable output, only ports"
+        },
+        {
+          "flags": [
+            "--scan-order"
+          ],
+          "takes_arg": true,
+          "text": "scan order: serial or random"
+        },
+        {
+          "flags": [
+            "--accessible"
+          ],
+          "takes_arg": false,
+          "text": "accessible mode, turns off features that negatively affect screen readers"
+        },
+        {
+          "flags": [
+            "--"
+          ],
+          "takes_arg": true,
+          "text": "everything after -- is passed to nmap, e.g. -- -sC -sV"
+        }
       ],
       "examples": [
-        {"title": "scan all ports of a host quickly", "cmd": "rustscan -a 10.0.0.5"},
-        {"title": "scan then hand open ports to nmap for service detection", "cmd": "rustscan -a 10.0.0.5 -- -sC -sV", "notes": "rustscan finds the ports, nmap identifies what runs on them"},
-        {"title": "scan multiple hosts with a bigger timeout", "cmd": "rustscan -a 10.0.0.5,10.0.0.6 -t 2000"}
+        {
+          "title": "scan all ports of a host quickly",
+          "cmd": "rustscan -a 10.0.0.5"
+        },
+        {
+          "title": "scan then hand open ports to nmap for service detection",
+          "cmd": "rustscan -a 10.0.0.5 -- -sC -sV",
+          "notes": "rustscan finds the ports, nmap identifies what runs on them"
+        },
+        {
+          "title": "scan multiple hosts with a bigger timeout",
+          "cmd": "rustscan -a 10.0.0.5,10.0.0.6 -t 2000"
+        }
       ],
       "inputs": "IP addresses, CIDRs or hostnames via -a; ports via -p or -r",
       "outputs": "open ports printed per host; nmap output when flags are passed after --",
-      "dependencies": ["nmap (for anything passed after --)"],
-      "errors": [
-        {"error": "no open ports found but the host is up", "solution": "increase -t timeout or -b batch size down; scans can be too fast for lossy networks"},
-        {"error": "error while loading shared libraries or nmap errors", "solution": "nmap must be installed for arguments after --"}
+      "dependencies": [
+        "nmap (for anything passed after --)"
       ],
-      "related": ["nmap", "masscan", "naabu"],
-      "refs": ["https://github.com/bee-san/RustScan"]
+      "errors": [
+        {
+          "error": "no open ports found but the host is up",
+          "solution": "increase -t timeout or -b batch size down; scans can be too fast for lossy networks"
+        },
+        {
+          "error": "error while loading shared libraries or nmap errors",
+          "solution": "nmap must be installed for arguments after --"
+        }
+      ],
+      "related": [
+        "nmap",
+        "masscan",
+        "naabu"
+      ],
+      "refs": [
+        "https://github.com/bee-san/RustScan"
+      ]
     },
     {
-      "name": "amass", "binary": "amass", "category": "recon", "prior": 0.6,
+      "name": "amass",
+      "binary": "amass",
+      "category": "recon",
+      "prior": 0.6,
       "description": "In-depth attack surface mapping and asset discovery. Enumerates subdomains and related infrastructure of a target domain using passive data sources and active techniques.",
-      "packages": {"debian": "amass", "arch": "amass"},
+      "packages": {
+        "debian": "amass",
+        "arch": "amass"
+      },
       "args": [
-        {"flags": ["enum"], "takes_arg": false, "text": "subcommand: enumerate subdomains of a domain"},
-        {"flags": ["intel"], "takes_arg": false, "text": "subcommand: discover root domains and infrastructure from seeds"},
-        {"flags": ["-d"], "takes_arg": true, "text": "domain to enumerate, repeatable for several"},
-        {"flags": ["-passive"], "takes_arg": false, "text": "passive enumeration only, no direct probing of the target"},
-        {"flags": ["-active"], "takes_arg": false, "text": "active techniques including DNS resolution of discovered names"},
-        {"flags": ["-brute"], "takes_arg": false, "text": "perform brute force subdomain guessing"},
-        {"flags": ["-w"], "takes_arg": true, "text": "wordlist for brute forcing"},
-        {"flags": ["-o"], "takes_arg": true, "text": "output file for results"},
-        {"flags": ["-json"], "takes_arg": true, "text": "write JSON output to this file"},
-        {"flags": ["-timeout"], "takes_arg": true, "text": "minutes before the enumeration is stopped"},
-        {"flags": ["-rf"], "takes_arg": true, "text": "file of DNS resolver addresses"},
-        {"flags": ["-config"], "takes_arg": true, "text": "path to the YAML configuration file with API keys"}
+        {
+          "flags": [
+            "enum"
+          ],
+          "takes_arg": false,
+          "text": "subcommand: enumerate subdomains of a domain"
+        },
+        {
+          "flags": [
+            "intel"
+          ],
+          "takes_arg": false,
+          "text": "subcommand: discover root domains and infrastructure from seeds"
+        },
+        {
+          "flags": [
+            "-d"
+          ],
+          "takes_arg": true,
+          "text": "domain to enumerate, repeatable for several"
+        },
+        {
+          "flags": [
+            "-passive"
+          ],
+          "takes_arg": false,
+          "text": "passive enumeration only, no direct probing of the target"
+        },
+        {
+          "flags": [
+            "-active"
+          ],
+          "takes_arg": false,
+          "text": "active techniques including DNS resolution of discovered names"
+        },
+        {
+          "flags": [
+            "-brute"
+          ],
+          "takes_arg": false,
+          "text": "perform brute force subdomain guessing"
+        },
+        {
+          "flags": [
+            "-w"
+          ],
+          "takes_arg": true,
+          "text": "wordlist for brute forcing"
+        },
+        {
+          "flags": [
+            "-o"
+          ],
+          "takes_arg": true,
+          "text": "output file for results"
+        },
+        {
+          "flags": [
+            "-json"
+          ],
+          "takes_arg": true,
+          "text": "write JSON output to this file"
+        },
+        {
+          "flags": [
+            "-timeout"
+          ],
+          "takes_arg": true,
+          "text": "minutes before the enumeration is stopped"
+        },
+        {
+          "flags": [
+            "-rf"
+          ],
+          "takes_arg": true,
+          "text": "file of DNS resolver addresses"
+        },
+        {
+          "flags": [
+            "-config"
+          ],
+          "takes_arg": true,
+          "text": "path to the YAML configuration file with API keys"
+        }
       ],
       "examples": [
-        {"title": "passively enumerate subdomains of a domain", "cmd": "amass enum -passive -d example.com"},
-        {"title": "enumerate subdomains actively and save to a file", "cmd": "amass enum -active -d example.com -o subdomains.txt"},
-        {"title": "brute force subdomains with a wordlist", "cmd": "amass enum -brute -w /usr/share/wordlists/subdomains.txt -d example.com"}
+        {
+          "title": "passively enumerate subdomains of a domain",
+          "cmd": "amass enum -passive -d example.com"
+        },
+        {
+          "title": "enumerate subdomains actively and save to a file",
+          "cmd": "amass enum -active -d example.com -o subdomains.txt"
+        },
+        {
+          "title": "brute force subdomains with a wordlist",
+          "cmd": "amass enum -brute -w /usr/share/wordlists/subdomains.txt -d example.com"
+        }
       ],
       "inputs": "target domains with -d; optional wordlists and API keys in a config file",
       "outputs": "subdomain names on stdout; files with -o or -json; a local graph database under ~/.config/amass",
       "dependencies": [],
       "errors": [
-        {"error": "few or no results in passive mode", "solution": "many sources need API keys configured in the config file; without keys only free sources are used"}
+        {
+          "error": "few or no results in passive mode",
+          "solution": "many sources need API keys configured in the config file; without keys only free sources are used"
+        }
       ],
-      "related": ["subfinder", "assetfinder", "theharvester"],
-      "refs": ["https://github.com/owasp-amass/amass"]
+      "related": [
+        "subfinder",
+        "assetfinder",
+        "theharvester"
+      ],
+      "refs": [
+        "https://github.com/owasp-amass/amass"
+      ]
     },
     {
-      "name": "subfinder", "binary": "subfinder", "category": "recon", "prior": 0.7,
+      "name": "subfinder",
+      "binary": "subfinder",
+      "category": "recon",
+      "prior": 0.7,
       "description": "Fast passive subdomain discovery tool. Queries many online data sources for known subdomains of a domain; passive only, it does not probe the target.",
-      "packages": {"debian": "subfinder", "arch": "subfinder"},
+      "packages": {
+        "debian": "subfinder",
+        "arch": "subfinder"
+      },
       "args": [
-        {"flags": ["-d"], "takes_arg": true, "text": "domain to enumerate subdomains for"},
-        {"flags": ["-dL"], "takes_arg": true, "text": "file with a list of domains"},
-        {"flags": ["-o"], "takes_arg": true, "text": "output file"},
-        {"flags": ["-oJ"], "takes_arg": false, "text": "write output in JSON format"},
-        {"flags": ["-silent"], "takes_arg": false, "text": "print only subdomains, nothing else"},
-        {"flags": ["-all"], "takes_arg": false, "text": "use all sources, including slow ones"},
-        {"flags": ["-sources"], "takes_arg": true, "text": "comma-separated list of sources to use"},
-        {"flags": ["-ls"], "takes_arg": false, "text": "list all available sources"},
-        {"flags": ["-t"], "takes_arg": true, "text": "number of concurrent threads"},
-        {"flags": ["-timeout"], "takes_arg": true, "text": "seconds before each source times out"},
-        {"flags": ["-r"], "takes_arg": true, "text": "comma-separated DNS resolvers to use"},
-        {"flags": ["-pc", "-provider-config"], "takes_arg": true, "text": "config file with API keys for sources"}
+        {
+          "flags": [
+            "-d"
+          ],
+          "takes_arg": true,
+          "text": "domain to enumerate subdomains for"
+        },
+        {
+          "flags": [
+            "-dL"
+          ],
+          "takes_arg": true,
+          "text": "file with a list of domains"
+        },
+        {
+          "flags": [
+            "-o"
+          ],
+          "takes_arg": true,
+          "text": "output file"
+        },
+        {
+          "flags": [
+            "-oJ"
+          ],
+          "takes_arg": false,
+          "text": "write output in JSON format"
+        },
+        {
+          "flags": [
+            "-silent"
+          ],
+          "takes_arg": false,
+          "text": "print only subdomains, nothing else"
+        },
+        {
+          "flags": [
+            "-all"
+          ],
+          "takes_arg": false,
+          "text": "use all sources, including slow ones"
+        },
+        {
+          "flags": [
+            "-sources"
+          ],
+          "takes_arg": true,
+          "text": "comma-separated list of sources to use"
+        },
+        {
+          "flags": [
+            "-ls"
+          ],
+          "takes_arg": false,
+          "text": "list all available sources"
+        },
+        {
+          "flags": [
+            "-t"
+          ],
+          "takes_arg": true,
+          "text": "number of concurrent threads"
+        },
+        {
+          "flags": [
+            "-timeout"
+          ],
+          "takes_arg": true,
+          "text": "seconds before each source times out"
+        },
+        {
+          "flags": [
+            "-r"
+          ],
+          "takes_arg": true,
+          "text": "comma-separated DNS resolvers to use"
+        },
+        {
+          "flags": [
+            "-pc",
+            "-provider-config"
+          ],
+          "takes_arg": true,
+          "text": "config file with API keys for sources"
+        }
       ],
       "examples": [
-        {"title": "find subdomains of a domain", "cmd": "subfinder -d example.com"},
-        {"title": "find subdomains quietly into a file", "cmd": "subfinder -d example.com -silent -o subs.txt"},
-        {"title": "enumerate several domains from a file", "cmd": "subfinder -dL domains.txt -o subs.txt"}
+        {
+          "title": "find subdomains of a domain",
+          "cmd": "subfinder -d example.com"
+        },
+        {
+          "title": "find subdomains quietly into a file",
+          "cmd": "subfinder -d example.com -silent -o subs.txt"
+        },
+        {
+          "title": "enumerate several domains from a file",
+          "cmd": "subfinder -dL domains.txt -o subs.txt"
+        }
       ],
       "inputs": "domains via -d or -dL",
       "outputs": "subdomain names, one per line; JSON with -oJ",
       "dependencies": [],
       "errors": [
-        {"error": "very few subdomains found", "solution": "many sources require API keys; configure them in the provider config file"}
+        {
+          "error": "very few subdomains found",
+          "solution": "many sources require API keys; configure them in the provider config file"
+        }
       ],
-      "related": ["amass", "assetfinder", "httpx"],
-      "refs": ["https://github.com/projectdiscovery/subfinder"]
+      "related": [
+        "amass",
+        "assetfinder",
+        "httpx"
+      ],
+      "refs": [
+        "https://github.com/projectdiscovery/subfinder"
+      ]
     },
     {
-      "name": "assetfinder", "binary": "assetfinder", "category": "recon", "prior": 0.4,
+      "name": "assetfinder",
+      "binary": "assetfinder",
+      "category": "recon",
+      "prior": 0.4,
       "description": "Minimal passive subdomain and related-domain finder. Queries a handful of data sources and prints matching domains; deliberately simple with almost no options.",
-      "packages": {"debian": "assetfinder"},
+      "packages": {
+        "debian": "assetfinder"
+      },
       "args": [
-        {"flags": ["-subs-only"], "takes_arg": false, "text": "only print subdomains of the target domain, not other related names"}
+        {
+          "flags": [
+            "-subs-only"
+          ],
+          "takes_arg": false,
+          "text": "only print subdomains of the target domain, not other related names"
+        }
       ],
       "examples": [
-        {"title": "find domains and subdomains related to a domain", "cmd": "assetfinder example.com"},
-        {"title": "find only subdomains of a domain", "cmd": "assetfinder -subs-only example.com"}
+        {
+          "title": "find domains and subdomains related to a domain",
+          "cmd": "assetfinder example.com"
+        },
+        {
+          "title": "find only subdomains of a domain",
+          "cmd": "assetfinder -subs-only example.com"
+        }
       ],
       "inputs": "one domain as positional argument (or domains on stdin)",
       "outputs": "domain names, one per line on stdout",
       "dependencies": [],
       "errors": [],
-      "related": ["subfinder", "amass"],
-      "refs": ["https://github.com/tomnomnom/assetfinder"]
+      "related": [
+        "subfinder",
+        "amass"
+      ],
+      "refs": [
+        "https://github.com/tomnomnom/assetfinder"
+      ]
     },
     {
-      "name": "httpx", "binary": "httpx", "category": "recon", "prior": 0.7,
+      "name": "httpx",
+      "binary": "httpx",
+      "category": "recon",
+      "prior": 0.7,
       "description": "Fast multi-purpose HTTP prober. Takes hosts and reports which ones respond to HTTP or HTTPS, with titles, status codes, technologies and other response details.",
-      "packages": {"debian": "httpx", "arch": "httpx"},
+      "packages": {
+        "debian": "httpx",
+        "arch": "httpx"
+      },
       "args": [
-        {"flags": ["-u"], "takes_arg": true, "text": "target host or URL to probe"},
-        {"flags": ["-l"], "takes_arg": true, "text": "file with hosts or URLs, one per line"},
-        {"flags": ["-sc", "-status-code"], "takes_arg": false, "text": "show the HTTP status code"},
-        {"flags": ["-title"], "takes_arg": false, "text": "show the page title"},
-        {"flags": ["-td", "-tech-detect"], "takes_arg": false, "text": "detect technologies in use"},
-        {"flags": ["-cl", "-content-length"], "takes_arg": false, "text": "show the response content length"},
-        {"flags": ["-server"], "takes_arg": false, "text": "show the web server name"},
-        {"flags": ["-ip"], "takes_arg": false, "text": "show the resolved IP address"},
-        {"flags": ["-fr", "-follow-redirects"], "takes_arg": false, "text": "follow HTTP redirects"},
-        {"flags": ["-mc", "-match-code"], "takes_arg": true, "text": "only show responses with these status codes, e.g. -mc 200,301"},
-        {"flags": ["-fc", "-filter-code"], "takes_arg": true, "text": "hide responses with these status codes"},
-        {"flags": ["-path"], "takes_arg": true, "text": "request this path on every host"},
-        {"flags": ["-p", "-ports"], "takes_arg": true, "text": "ports to probe, e.g. -p 80,443,8080"},
-        {"flags": ["-threads"], "takes_arg": true, "text": "number of concurrent threads"},
-        {"flags": ["-o"], "takes_arg": true, "text": "output file"},
-        {"flags": ["-json"], "takes_arg": false, "text": "write output in JSON lines format"},
-        {"flags": ["-silent"], "takes_arg": false, "text": "print only results"}
+        {
+          "flags": [
+            "-u"
+          ],
+          "takes_arg": true,
+          "text": "target host or URL to probe"
+        },
+        {
+          "flags": [
+            "-l"
+          ],
+          "takes_arg": true,
+          "text": "file with hosts or URLs, one per line"
+        },
+        {
+          "flags": [
+            "-sc",
+            "-status-code"
+          ],
+          "takes_arg": false,
+          "text": "show the HTTP status code"
+        },
+        {
+          "flags": [
+            "-title"
+          ],
+          "takes_arg": false,
+          "text": "show the page title"
+        },
+        {
+          "flags": [
+            "-td",
+            "-tech-detect"
+          ],
+          "takes_arg": false,
+          "text": "detect technologies in use"
+        },
+        {
+          "flags": [
+            "-cl",
+            "-content-length"
+          ],
+          "takes_arg": false,
+          "text": "show the response content length"
+        },
+        {
+          "flags": [
+            "-server"
+          ],
+          "takes_arg": false,
+          "text": "show the web server name"
+        },
+        {
+          "flags": [
+            "-ip"
+          ],
+          "takes_arg": false,
+          "text": "show the resolved IP address"
+        },
+        {
+          "flags": [
+            "-fr",
+            "-follow-redirects"
+          ],
+          "takes_arg": false,
+          "text": "follow HTTP redirects"
+        },
+        {
+          "flags": [
+            "-mc",
+            "-match-code"
+          ],
+          "takes_arg": true,
+          "text": "only show responses with these status codes, e.g. -mc 200,301"
+        },
+        {
+          "flags": [
+            "-fc",
+            "-filter-code"
+          ],
+          "takes_arg": true,
+          "text": "hide responses with these status codes"
+        },
+        {
+          "flags": [
+            "-path"
+          ],
+          "takes_arg": true,
+          "text": "request this path on every host"
+        },
+        {
+          "flags": [
+            "-p",
+            "-ports"
+          ],
+          "takes_arg": true,
+          "text": "ports to probe, e.g. -p 80,443,8080"
+        },
+        {
+          "flags": [
+            "-threads"
+          ],
+          "takes_arg": true,
+          "text": "number of concurrent threads"
+        },
+        {
+          "flags": [
+            "-o"
+          ],
+          "takes_arg": true,
+          "text": "output file"
+        },
+        {
+          "flags": [
+            "-json"
+          ],
+          "takes_arg": false,
+          "text": "write output in JSON lines format"
+        },
+        {
+          "flags": [
+            "-silent"
+          ],
+          "takes_arg": false,
+          "text": "print only results"
+        }
       ],
       "examples": [
-        {"title": "check which subdomains respond to HTTP and what they run", "cmd": "httpx -l subs.txt -sc -title -td -silent"},
-        {"title": "probe one host with title and technology detection", "cmd": "httpx -u https://example.com -title -td -sc"},
-        {"title": "pipe subdomains into httpx", "cmd": "subfinder -d example.com -silent | httpx -sc -title"}
+        {
+          "title": "check which subdomains respond to HTTP and what they run",
+          "cmd": "httpx -l subs.txt -sc -title -td -silent"
+        },
+        {
+          "title": "probe one host with title and technology detection",
+          "cmd": "httpx -u https://example.com -title -td -sc"
+        },
+        {
+          "title": "pipe subdomains into httpx",
+          "cmd": "subfinder -d example.com -silent | httpx -sc -title"
+        }
       ],
       "inputs": "hosts/URLs via -u, -l or stdin",
       "outputs": "one line per responding host with the selected details; JSON lines with -json",
       "dependencies": [],
       "errors": [
-        {"error": "name resolution failures on many input lines", "solution": "input must be hosts or URLs, not already-HTML content; check the list passed in"}
+        {
+          "error": "name resolution failures on many input lines",
+          "solution": "input must be hosts or URLs, not already-HTML content; check the list passed in"
+        }
       ],
-      "related": ["subfinder", "naabu", "whatweb"],
-      "refs": ["https://github.com/projectdiscovery/httpx"]
+      "related": [
+        "subfinder",
+        "naabu",
+        "whatweb"
+      ],
+      "refs": [
+        "https://github.com/projectdiscovery/httpx"
+      ]
     },
     {
-      "name": "naabu", "binary": "naabu", "category": "recon", "prior": 0.4,
+      "name": "naabu",
+      "binary": "naabu",
+      "category": "recon",
+      "prior": 0.4,
       "description": "Fast port scanner written in Go, designed for reliable SYN/connect scanning of many hosts. Often fed with hosts from subfinder or httpx.",
-      "packages": {"debian": "naabu", "arch": "naabu"},
+      "packages": {
+        "debian": "naabu",
+        "arch": "naabu"
+      },
       "args": [
-        {"flags": ["-host"], "takes_arg": true, "text": "comma-separated hosts to scan"},
-        {"flags": ["-l", "-list"], "takes_arg": true, "text": "file with hosts, one per line"},
-        {"flags": ["-p", "-port"], "takes_arg": true, "text": "ports to scan, e.g. -p 80 or -p 1-1000"},
-        {"flags": ["-tp", "-top-ports"], "takes_arg": true, "text": "scan top ports: 100, 1000 or full"},
-        {"flags": ["-s", "-scan-type"], "takes_arg": true, "text": "scan type: s (SYN) or c (connect)"},
-        {"flags": ["-rate"], "takes_arg": true, "text": "packets per second to send"},
-        {"flags": ["-c"], "takes_arg": true, "text": "number of concurrent workers"},
-        {"flags": ["-timeout"], "takes_arg": true, "text": "milliseconds to wait per host"},
-        {"flags": ["-o"], "takes_arg": true, "text": "output file"},
-        {"flags": ["-json"], "takes_arg": false, "text": "write output in JSON lines format"},
-        {"flags": ["-silent"], "takes_arg": false, "text": "print only results"},
-        {"flags": ["-verify"], "takes_arg": false, "text": "verify found open ports with a connect scan"}
+        {
+          "flags": [
+            "-host"
+          ],
+          "takes_arg": true,
+          "text": "comma-separated hosts to scan"
+        },
+        {
+          "flags": [
+            "-l",
+            "-list"
+          ],
+          "takes_arg": true,
+          "text": "file with hosts, one per line"
+        },
+        {
+          "flags": [
+            "-p",
+            "-port"
+          ],
+          "takes_arg": true,
+          "text": "ports to scan, e.g. -p 80 or -p 1-1000"
+        },
+        {
+          "flags": [
+            "-tp",
+            "-top-ports"
+          ],
+          "takes_arg": true,
+          "text": "scan top ports: 100, 1000 or full"
+        },
+        {
+          "flags": [
+            "-s",
+            "-scan-type"
+          ],
+          "takes_arg": true,
+          "text": "scan type: s (SYN) or c (connect)"
+        },
+        {
+          "flags": [
+            "-rate"
+          ],
+          "takes_arg": true,
+          "text": "packets per second to send"
+        },
+        {
+          "flags": [
+            "-c"
+          ],
+          "takes_arg": true,
+          "text": "number of concurrent workers"
+        },
+        {
+          "flags": [
+            "-timeout"
+          ],
+          "takes_arg": true,
+          "text": "milliseconds to wait per host"
+        },
+        {
+          "flags": [
+            "-o"
+          ],
+          "takes_arg": true,
+          "text": "output file"
+        },
+        {
+          "flags": [
+            "-json"
+          ],
+          "takes_arg": false,
+          "text": "write output in JSON lines format"
+        },
+        {
+          "flags": [
+            "-silent"
+          ],
+          "takes_arg": false,
+          "text": "print only results"
+        },
+        {
+          "flags": [
+            "-verify"
+          ],
+          "takes_arg": false,
+          "text": "verify found open ports with a connect scan"
+        }
       ],
       "examples": [
-        {"title": "scan the top 100 ports of a host", "cmd": "naabu -host 10.0.0.5 -tp 100"},
-        {"title": "scan hosts from a file with SYN scan", "cmd": "sudo naabu -l hosts.txt -s s -o open.txt"},
-        {"title": "pipe subdomains into port scanning", "cmd": "subfinder -d example.com -silent | naabu -silent"}
+        {
+          "title": "scan the top 100 ports of a host",
+          "cmd": "naabu -host 10.0.0.5 -tp 100"
+        },
+        {
+          "title": "scan hosts from a file with SYN scan",
+          "cmd": "sudo naabu -l hosts.txt -s s -o open.txt"
+        },
+        {
+          "title": "pipe subdomains into port scanning",
+          "cmd": "subfinder -d example.com -silent | naabu -silent"
+        }
       ],
       "inputs": "hosts via -host, -l or stdin; ports via -p or -tp",
       "outputs": "host:port lines on stdout; file with -o",
-      "dependencies": ["libpcap (for SYN scans)"],
-      "errors": [
-        {"error": "SYN scan requires root privileges", "solution": "run with sudo, or use -s c for a connect scan as a normal user"}
+      "dependencies": [
+        "libpcap (for SYN scans)"
       ],
-      "related": ["nmap", "masscan", "httpx"],
-      "refs": ["https://github.com/projectdiscovery/naabu"]
+      "errors": [
+        {
+          "error": "SYN scan requires root privileges",
+          "solution": "run with sudo, or use -s c for a connect scan as a normal user"
+        }
+      ],
+      "related": [
+        "nmap",
+        "masscan",
+        "httpx"
+      ],
+      "refs": [
+        "https://github.com/projectdiscovery/naabu"
+      ]
+    },
+    {
+      "name": "dnsrecon",
+      "binary": "dnsrecon",
+      "category": "recon",
+      "prior": 0.8,
+      "description": "DNS enumeration: zone transfers, standard records, brute-force subdomains, Google/Bing/CRT scraping.",
+      "packages": {
+        "debian": "dnsrecon"
+      },
+      "args": [
+        {
+          "flags": [
+            "-d"
+          ],
+          "takes_arg": true,
+          "text": "domain to enumerate"
+        },
+        {
+          "flags": [
+            "-t"
+          ],
+          "takes_arg": true,
+          "text": "scan type: std, axfr, brt, goo, crt"
+        },
+        {
+          "flags": [
+            "-D"
+          ],
+          "takes_arg": true,
+          "text": "subdomain wordlist for brute force"
+        },
+        {
+          "flags": [
+            "-n"
+          ],
+          "takes_arg": true,
+          "text": "name server to use"
+        },
+        {
+          "flags": [
+            "--threads"
+          ],
+          "takes_arg": true,
+          "text": "threads for brute force"
+        },
+        {
+          "flags": [
+            "-j"
+          ],
+          "takes_arg": true,
+          "text": "JSON output file"
+        }
+      ],
+      "examples": [
+        {
+          "title": "standard enumeration plus zone transfer attempt",
+          "cmd": "dnsrecon -d example.com -t std"
+        },
+        {
+          "title": "brute-force subdomains",
+          "cmd": "dnsrecon -d example.com -t brt -D subdomains.txt"
+        }
+      ],
+      "inputs": "a domain",
+      "outputs": "DNS records and discovered subdomains",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "dnsenum",
+        "subfinder"
+      ],
+      "refs": [
+        "https://github.com/darkoperator/dnsrecon"
+      ]
+    },
+    {
+      "name": "arp-scan",
+      "binary": "arp-scan",
+      "category": "recon",
+      "prior": 0.7,
+      "description": "Discovers live hosts on the local network by sending ARP requests — works even when ICMP/ping is blocked.",
+      "packages": {
+        "debian": "arp-scan"
+      },
+      "args": [
+        {
+          "flags": [
+            "-I"
+          ],
+          "takes_arg": true,
+          "text": "interface to use"
+        },
+        {
+          "flags": [
+            "--localnet"
+          ],
+          "takes_arg": false,
+          "text": "scan the interface's own subnet"
+        },
+        {
+          "flags": [
+            "-r"
+          ],
+          "takes_arg": true,
+          "text": "retry count"
+        },
+        {
+          "flags": [
+            "-t"
+          ],
+          "takes_arg": true,
+          "text": "timeout per host"
+        },
+        {
+          "flags": [
+            "-f"
+          ],
+          "takes_arg": true,
+          "text": "read targets from file"
+        }
+      ],
+      "examples": [
+        {
+          "title": "discover hosts on the local subnet",
+          "cmd": "sudo arp-scan --localnet"
+        },
+        {
+          "title": "scan a range on a chosen interface",
+          "cmd": "sudo arp-scan -I eth0 192.168.1.0/24"
+        }
+      ],
+      "inputs": "interface plus targets",
+      "outputs": "IP/MAC pairs with vendor names",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "netdiscover",
+        "nmap"
+      ],
+      "refs": [
+        "https://github.com/royhills/arp-scan"
+      ]
+    },
+    {
+      "name": "netdiscover",
+      "binary": "netdiscover",
+      "category": "recon",
+      "prior": 0.6,
+      "description": "Active/passive ARP host discovery: live table of MACs, IPs and vendors on the local network.",
+      "packages": {
+        "debian": "netdiscover"
+      },
+      "args": [
+        {
+          "flags": [
+            "-i"
+          ],
+          "takes_arg": true,
+          "text": "interface"
+        },
+        {
+          "flags": [
+            "-r"
+          ],
+          "takes_arg": true,
+          "text": "range to scan"
+        },
+        {
+          "flags": [
+            "-p"
+          ],
+          "takes_arg": false,
+          "text": "passive mode: only sniff"
+        },
+        {
+          "flags": [
+            "-s"
+          ],
+          "takes_arg": true,
+          "text": "sleep between requests"
+        },
+        {
+          "flags": [
+            "-N"
+          ],
+          "takes_arg": false,
+          "text": "no header, output only"
+        }
+      ],
+      "examples": [
+        {
+          "title": "live view of local hosts",
+          "cmd": "sudo netdiscover -i eth0 -r 192.168.1.0/24"
+        },
+        {
+          "title": "listen passively",
+          "cmd": "sudo netdiscover -i eth0 -p"
+        }
+      ],
+      "inputs": "interface and network range",
+      "outputs": "updating table of discovered hosts",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "arp-scan"
+      ],
+      "refs": [
+        "https://github.com/alexxy/netdiscover"
+      ]
     }
   ]
 }

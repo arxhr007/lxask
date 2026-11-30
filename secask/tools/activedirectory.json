@@ -1,0 +1,1221 @@
+{
+  "tools": [
+    {
+      "name": "Impacket secretsdump",
+      "binary": "impacket-secretsdump",
+      "category": "activedirectory",
+      "prior": 0.9,
+      "description": "Dumps credentials: SAM/LSA secrets from registry hives or a live machine, and NTDS.dit domain hashes over DRSUAPI. The central post-exploitation credential-dumping tool.",
+      "packages": {
+        "debian": "impacket-scripts"
+      },
+      "args": [
+        {
+          "flags": [
+            "-hashes"
+          ],
+          "takes_arg": true,
+          "text": "authenticate with NTLM hashes instead of a password (pass-the-hash, LMHASH:NTHASH)"
+        },
+        {
+          "flags": [
+            "-no-pass"
+          ],
+          "takes_arg": false,
+          "text": "do not ask for a password (for use with -k)"
+        },
+        {
+          "flags": [
+            "-k"
+          ],
+          "takes_arg": false,
+          "text": "use Kerberos authentication; needs a valid TGT"
+        },
+        {
+          "flags": [
+            "-dc-ip"
+          ],
+          "takes_arg": true,
+          "text": "IP address of the domain controller"
+        },
+        {
+          "flags": [
+            "-sam"
+          ],
+          "takes_arg": true,
+          "text": "SAM hive file for offline extraction"
+        },
+        {
+          "flags": [
+            "-system"
+          ],
+          "takes_arg": true,
+          "text": "SYSTEM hive file for offline extraction"
+        },
+        {
+          "flags": [
+            "-ntds"
+          ],
+          "takes_arg": true,
+          "text": "NTDS.dit file for offline extraction"
+        },
+        {
+          "flags": [
+            "-just-dc"
+          ],
+          "takes_arg": false,
+          "text": "extract only domain accounts from NTDS"
+        },
+        {
+          "flags": [
+            "-outputfile"
+          ],
+          "takes_arg": true,
+          "text": "write output to this file base name"
+        },
+        {
+          "flags": [
+            "-target-ip"
+          ],
+          "takes_arg": true,
+          "text": "target IP when the hostname does not resolve"
+        }
+      ],
+      "examples": [
+        {
+          "title": "dump SAM/SYSTEM hives offline",
+          "cmd": "impacket-secretsdump -sam sam.hive -system system.hive LOCAL"
+        },
+        {
+          "title": "dump domain hashes from a domain controller",
+          "cmd": "impacket-secretsdump corp.local/administrator:password@10.0.0.1"
+        },
+        {
+          "title": "pass-the-hash against a member server",
+          "cmd": "impacket-secretsdump -hashes :31d6cfe0d16ae931b73c59d7e0c089c0 administrator@10.0.0.5"
+        }
+      ],
+      "inputs": "credentials and a remote target, or offline hive files",
+      "outputs": "hashes and plaintext secrets on stdout",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "nxc",
+        "impacket-psexec"
+      ],
+      "refs": [
+        "https://github.com/fortra/impacket"
+      ]
+    },
+    {
+      "name": "Impacket psexec",
+      "binary": "impacket-psexec",
+      "category": "activedirectory",
+      "prior": 0.8,
+      "description": "Remote command execution on Windows through SMB service creation, PSEXEC-style. Gives a shell on the target when credentials are valid.",
+      "packages": {
+        "debian": "impacket-scripts"
+      },
+      "args": [
+        {
+          "flags": [
+            "-hashes"
+          ],
+          "takes_arg": true,
+          "text": "authenticate with NTLM hashes instead of a password (pass-the-hash, LMHASH:NTHASH)"
+        },
+        {
+          "flags": [
+            "-no-pass"
+          ],
+          "takes_arg": false,
+          "text": "do not ask for a password (for use with -k)"
+        },
+        {
+          "flags": [
+            "-k"
+          ],
+          "takes_arg": false,
+          "text": "use Kerberos authentication; needs a valid TGT"
+        },
+        {
+          "flags": [
+            "-dc-ip"
+          ],
+          "takes_arg": true,
+          "text": "IP address of the domain controller"
+        },
+        {
+          "flags": [
+            "-c"
+          ],
+          "takes_arg": true,
+          "text": "copy this batch file to the target and execute it"
+        },
+        {
+          "flags": [
+            "-target-ip"
+          ],
+          "takes_arg": true,
+          "text": "target IP when the hostname does not resolve"
+        }
+      ],
+      "examples": [
+        {
+          "title": "shell on a target with password auth",
+          "cmd": "impacket-psexec corp.local/administrator:password@10.0.0.5"
+        },
+        {
+          "title": "pass-the-hash shell",
+          "cmd": "impacket-psexec -hashes :31d6cfe0d16ae931b73c59d7e0c089c0 administrator@10.0.0.5"
+        }
+      ],
+      "inputs": "credentials and a reachable SMB target",
+      "outputs": "interactive command shell",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "impacket-wmiexec",
+        "impacket-secretsdump"
+      ],
+      "refs": [
+        "https://github.com/fortra/impacket"
+      ]
+    },
+    {
+      "name": "Impacket wmiexec",
+      "binary": "impacket-wmiexec",
+      "category": "activedirectory",
+      "prior": 0.8,
+      "description": "Remote command execution over WMI. Stealthier than psexec because it creates no service and writes no binary to disk.",
+      "packages": {
+        "debian": "impacket-scripts"
+      },
+      "args": [
+        {
+          "flags": [
+            "-hashes"
+          ],
+          "takes_arg": true,
+          "text": "authenticate with NTLM hashes instead of a password (pass-the-hash, LMHASH:NTHASH)"
+        },
+        {
+          "flags": [
+            "-no-pass"
+          ],
+          "takes_arg": false,
+          "text": "do not ask for a password (for use with -k)"
+        },
+        {
+          "flags": [
+            "-k"
+          ],
+          "takes_arg": false,
+          "text": "use Kerberos authentication; needs a valid TGT"
+        },
+        {
+          "flags": [
+            "-dc-ip"
+          ],
+          "takes_arg": true,
+          "text": "IP address of the domain controller"
+        },
+        {
+          "flags": [
+            "-shell-type"
+          ],
+          "takes_arg": true,
+          "text": "shell type: cmd or powershell"
+        },
+        {
+          "flags": [
+            "-target-ip"
+          ],
+          "takes_arg": true,
+          "text": "target IP when the hostname does not resolve"
+        }
+      ],
+      "examples": [
+        {
+          "title": "semi-interactive shell over WMI",
+          "cmd": "impacket-wmiexec corp.local/administrator:password@10.0.0.5"
+        }
+      ],
+      "inputs": "credentials and a WMI-reachable target",
+      "outputs": "command output through a semi-interactive shell",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "impacket-psexec"
+      ],
+      "refs": [
+        "https://github.com/fortra/impacket"
+      ]
+    },
+    {
+      "name": "Impacket GetUserSPNs",
+      "binary": "impacket-GetUserSPNs",
+      "category": "activedirectory",
+      "prior": 0.8,
+      "description": "Kerberoasting: requests service tickets for accounts with SPNs and writes them in hashcat/john-crackable format.",
+      "packages": {
+        "debian": "impacket-scripts"
+      },
+      "args": [
+        {
+          "flags": [
+            "-hashes"
+          ],
+          "takes_arg": true,
+          "text": "authenticate with NTLM hashes instead of a password (pass-the-hash, LMHASH:NTHASH)"
+        },
+        {
+          "flags": [
+            "-no-pass"
+          ],
+          "takes_arg": false,
+          "text": "do not ask for a password (for use with -k)"
+        },
+        {
+          "flags": [
+            "-k"
+          ],
+          "takes_arg": false,
+          "text": "use Kerberos authentication; needs a valid TGT"
+        },
+        {
+          "flags": [
+            "-dc-ip"
+          ],
+          "takes_arg": true,
+          "text": "IP address of the domain controller"
+        },
+        {
+          "flags": [
+            "-request"
+          ],
+          "takes_arg": false,
+          "text": "actually request the tickets (default only lists)"
+        },
+        {
+          "flags": [
+            "-outputfile"
+          ],
+          "takes_arg": true,
+          "text": "write crackable hashes to this file"
+        },
+        {
+          "flags": [
+            "-target-ip"
+          ],
+          "takes_arg": true,
+          "text": "target IP when the hostname does not resolve"
+        }
+      ],
+      "examples": [
+        {
+          "title": "kerberoast every SPN account",
+          "cmd": "impacket-GetUserSPNs corp.local/user:password -dc-ip 10.0.0.1 -request"
+        }
+      ],
+      "inputs": "any valid domain credentials",
+      "outputs": "TGS hashes crackable offline with hashcat -m 13100",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "impacket-secretsdump",
+        "hashcat"
+      ],
+      "refs": [
+        "https://github.com/fortra/impacket"
+      ]
+    },
+    {
+      "name": "Impacket GetNPUsers",
+      "binary": "impacket-GetNPUsers",
+      "category": "activedirectory",
+      "prior": 0.7,
+      "description": "AS-REP roasting: harvests crackable hashes from accounts with Kerberos pre-authentication disabled.",
+      "packages": {
+        "debian": "impacket-scripts"
+      },
+      "args": [
+        {
+          "flags": [
+            "-hashes"
+          ],
+          "takes_arg": true,
+          "text": "authenticate with NTLM hashes instead of a password (pass-the-hash, LMHASH:NTHASH)"
+        },
+        {
+          "flags": [
+            "-no-pass"
+          ],
+          "takes_arg": false,
+          "text": "do not ask for a password (for use with -k)"
+        },
+        {
+          "flags": [
+            "-k"
+          ],
+          "takes_arg": false,
+          "text": "use Kerberos authentication; needs a valid TGT"
+        },
+        {
+          "flags": [
+            "-dc-ip"
+          ],
+          "takes_arg": true,
+          "text": "IP address of the domain controller"
+        },
+        {
+          "flags": [
+            "-usersfile"
+          ],
+          "takes_arg": true,
+          "text": "file with candidate usernames, one per line"
+        },
+        {
+          "flags": [
+            "-outputfile"
+          ],
+          "takes_arg": true,
+          "text": "write crackable hashes to this file"
+        },
+        {
+          "flags": [
+            "-format"
+          ],
+          "takes_arg": true,
+          "text": "hash output format: hashcat or john"
+        }
+      ],
+      "examples": [
+        {
+          "title": "AS-REP roast with a user list, no creds needed",
+          "cmd": "impacket-GetNPUsers corp.local/ -usersfile users.txt -format hashcat -outputfile asrep.txt -dc-ip 10.0.0.1"
+        }
+      ],
+      "inputs": "a user list or valid credentials",
+      "outputs": "AS-REP hashes crackable with hashcat -m 18200",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "impacket-GetUserSPNs",
+        "hashcat"
+      ],
+      "refs": [
+        "https://github.com/fortra/impacket"
+      ]
+    },
+    {
+      "name": "Impacket ntlmrelayx",
+      "binary": "impacket-ntlmrelayx",
+      "category": "activedirectory",
+      "prior": 0.8,
+      "description": "Relays captured NTLM authentication to other hosts. Pairs with responder or mitm6 which coerce the authentication.",
+      "packages": {
+        "debian": "impacket-scripts"
+      },
+      "args": [
+        {
+          "flags": [
+            "-t"
+          ],
+          "takes_arg": true,
+          "text": "single target to relay to"
+        },
+        {
+          "flags": [
+            "-tf"
+          ],
+          "takes_arg": true,
+          "text": "file of targets, one per line"
+        },
+        {
+          "flags": [
+            "-smb2support"
+          ],
+          "takes_arg": false,
+          "text": "support SMB2 targets"
+        },
+        {
+          "flags": [
+            "-c"
+          ],
+          "takes_arg": true,
+          "text": "command to execute on relayed targets"
+        },
+        {
+          "flags": [
+            "-socks"
+          ],
+          "takes_arg": false,
+          "text": "start a SOCKS proxy reusing relayed sessions"
+        },
+        {
+          "flags": [
+            "-i"
+          ],
+          "takes_arg": false,
+          "text": "interactive mode"
+        }
+      ],
+      "examples": [
+        {
+          "title": "relay to a list of SMB-signing-disabled hosts",
+          "cmd": "impacket-ntlmrelayx -tf targets.txt -smb2support"
+        }
+      ],
+      "inputs": "targets that do not enforce SMB signing",
+      "outputs": "shells, dumped SAM or SOCKS access depending on options",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "responder",
+        "mitm6"
+      ],
+      "refs": [
+        "https://github.com/fortra/impacket"
+      ]
+    },
+    {
+      "name": "NetExec",
+      "binary": "nxc",
+      "category": "activedirectory",
+      "prior": 0.9,
+      "description": "Network exploitation Swiss army knife (the maintained crackmapexec successor): sprays credentials over smb/winrm/ssh/ldap/mssql, runs modules, executes commands and dumps secrets.",
+      "packages": {
+        "debian": "netexec"
+      },
+      "args": [
+        {
+          "flags": [
+            "-u"
+          ],
+          "takes_arg": true,
+          "text": "username or file of usernames"
+        },
+        {
+          "flags": [
+            "-p"
+          ],
+          "takes_arg": true,
+          "text": "password or file of passwords"
+        },
+        {
+          "flags": [
+            "-H"
+          ],
+          "takes_arg": true,
+          "text": "NTLM hash for pass-the-hash"
+        },
+        {
+          "flags": [
+            "--local-auth"
+          ],
+          "takes_arg": false,
+          "text": "authenticate locally instead of to the domain"
+        },
+        {
+          "flags": [
+            "-M"
+          ],
+          "takes_arg": true,
+          "text": "run this module"
+        },
+        {
+          "flags": [
+            "-x"
+          ],
+          "takes_arg": true,
+          "text": "execute this command with cmd.exe"
+        },
+        {
+          "flags": [
+            "-X"
+          ],
+          "takes_arg": true,
+          "text": "execute this command with powershell"
+        },
+        {
+          "flags": [
+            "--shares"
+          ],
+          "takes_arg": false,
+          "text": "enumerate network shares"
+        },
+        {
+          "flags": [
+            "--sam"
+          ],
+          "takes_arg": false,
+          "text": "dump SAM hashes"
+        },
+        {
+          "flags": [
+            "--lsa"
+          ],
+          "takes_arg": false,
+          "text": "dump LSA secrets"
+        },
+        {
+          "flags": [
+            "-L"
+          ],
+          "takes_arg": false,
+          "text": "list available modules"
+        }
+      ],
+      "examples": [
+        {
+          "title": "spray one password across a subnet",
+          "cmd": "nxc smb 10.0.0.0/24 -u administrator -p 'Passw0rd' --local-auth"
+        },
+        {
+          "title": "enumerate shares with domain creds",
+          "cmd": "nxc smb 10.0.0.5 -u user -p password -d corp.local --shares"
+        }
+      ],
+      "inputs": "protocol name, targets and credentials",
+      "outputs": "login success/failure per host, module output",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "impacket-secretsdump",
+        "crackmapexec"
+      ],
+      "refs": [
+        "https://www.netexec.wiki/"
+      ]
+    },
+    {
+      "name": "crackmapexec",
+      "binary": "crackmapexec",
+      "category": "activedirectory",
+      "prior": 0.4,
+      "description": "The original network exploitation tool netexec forked from. Unmaintained since 2023; prefer nxc, but many guides still use it.",
+      "packages": {
+        "debian": "crackmapexec"
+      },
+      "args": [
+        {
+          "flags": [
+            "-u"
+          ],
+          "takes_arg": true,
+          "text": "username"
+        },
+        {
+          "flags": [
+            "-p"
+          ],
+          "takes_arg": true,
+          "text": "password"
+        },
+        {
+          "flags": [
+            "-H"
+          ],
+          "takes_arg": true,
+          "text": "NTLM hash"
+        },
+        {
+          "flags": [
+            "-M"
+          ],
+          "takes_arg": true,
+          "text": "run this module"
+        },
+        {
+          "flags": [
+            "--shares"
+          ],
+          "takes_arg": false,
+          "text": "enumerate shares"
+        }
+      ],
+      "examples": [
+        {
+          "title": "legacy syntax example",
+          "cmd": "crackmapexec smb 10.0.0.5 -u user -p password --shares"
+        }
+      ],
+      "inputs": "same inputs as netexec",
+      "outputs": "same output style as netexec",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "nxc"
+      ],
+      "refs": [
+        "https://github.com/byt3bl33d3r/CrackMapExec"
+      ]
+    },
+    {
+      "name": "evil-winrm",
+      "binary": "evil-winrm",
+      "category": "activedirectory",
+      "prior": 0.8,
+      "description": "Interactive WinRM shell for post-exploitation with valid credentials, with upload/download and powershell script loading.",
+      "packages": {
+        "debian": "evil-winrm"
+      },
+      "args": [
+        {
+          "flags": [
+            "-i"
+          ],
+          "takes_arg": true,
+          "text": "target IP or hostname"
+        },
+        {
+          "flags": [
+            "-u"
+          ],
+          "takes_arg": true,
+          "text": "username"
+        },
+        {
+          "flags": [
+            "-p"
+          ],
+          "takes_arg": true,
+          "text": "password"
+        },
+        {
+          "flags": [
+            "-H"
+          ],
+          "takes_arg": true,
+          "text": "NTLM hash for pass-the-hash"
+        },
+        {
+          "flags": [
+            "-P"
+          ],
+          "takes_arg": true,
+          "text": "port, default 5985"
+        },
+        {
+          "flags": [
+            "-S"
+          ],
+          "takes_arg": false,
+          "text": "use SSL (port 5986)"
+        },
+        {
+          "flags": [
+            "-s"
+          ],
+          "takes_arg": true,
+          "text": "directory of powershell scripts to load"
+        }
+      ],
+      "examples": [
+        {
+          "title": "interactive WinRM shell",
+          "cmd": "evil-winrm -i 10.0.0.5 -u administrator -p password"
+        },
+        {
+          "title": "pass-the-hash over WinRM",
+          "cmd": "evil-winrm -i 10.0.0.5 -u administrator -H 31d6cfe0d16ae931b73c59d7e0c089c0"
+        }
+      ],
+      "inputs": "credentials and a WinRM-reachable Windows host",
+      "outputs": "interactive powershell-flavoured shell",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "impacket-psexec",
+        "nxc"
+      ],
+      "refs": [
+        "https://github.com/Hackplayers/evil-winrm"
+      ]
+    },
+    {
+      "name": "bloodhound.py",
+      "binary": "bloodhound-python",
+      "category": "activedirectory",
+      "prior": 0.7,
+      "description": "Active Directory data collector for BloodHound: dumps users, groups, computers, sessions and ACLs into JSON ingest files.",
+      "packages": {
+        "debian": "bloodhound.py"
+      },
+      "args": [
+        {
+          "flags": [
+            "-u"
+          ],
+          "takes_arg": true,
+          "text": "username"
+        },
+        {
+          "flags": [
+            "-p"
+          ],
+          "takes_arg": true,
+          "text": "password"
+        },
+        {
+          "flags": [
+            "-d"
+          ],
+          "takes_arg": true,
+          "text": "domain"
+        },
+        {
+          "flags": [
+            "-ns"
+          ],
+          "takes_arg": true,
+          "text": "name server IP, usually the DC"
+        },
+        {
+          "flags": [
+            "-dc"
+          ],
+          "takes_arg": true,
+          "text": "domain controller hostname"
+        },
+        {
+          "flags": [
+            "-c"
+          ],
+          "takes_arg": true,
+          "text": "collection methods, e.g. All or DCOnly"
+        },
+        {
+          "flags": [
+            "-v"
+          ],
+          "takes_arg": false,
+          "text": "verbose output"
+        }
+      ],
+      "examples": [
+        {
+          "title": "collect everything for BloodHound",
+          "cmd": "bloodhound-python -u user -p password -d corp.local -ns 10.0.0.1 -c All"
+        }
+      ],
+      "inputs": "domain credentials",
+      "outputs": "zip/JSON files imported into the bloodhound GUI",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "nxc"
+      ],
+      "refs": [
+        "https://github.com/dirkjanm/BloodHound.py"
+      ]
+    },
+    {
+      "name": "Certipy",
+      "binary": "certipy-ad",
+      "category": "activedirectory",
+      "prior": 0.7,
+      "description": "Active Directory Certificate Services (ADCS) enumeration and abuse: finds vulnerable certificate templates (ESC1-ESC16) and requests certificates.",
+      "packages": {
+        "debian": "certipy-ad"
+      },
+      "args": [
+        {
+          "flags": [
+            "-u"
+          ],
+          "takes_arg": true,
+          "text": "username, user@domain form accepted"
+        },
+        {
+          "flags": [
+            "-p"
+          ],
+          "takes_arg": true,
+          "text": "password"
+        },
+        {
+          "flags": [
+            "-hashes"
+          ],
+          "takes_arg": true,
+          "text": "NTLM hash"
+        },
+        {
+          "flags": [
+            "-dc-ip"
+          ],
+          "takes_arg": true,
+          "text": "domain controller IP"
+        },
+        {
+          "flags": [
+            "-vulnerable"
+          ],
+          "takes_arg": false,
+          "text": "show only vulnerable templates"
+        },
+        {
+          "flags": [
+            "-stdout"
+          ],
+          "takes_arg": false,
+          "text": "print to stdout instead of files"
+        }
+      ],
+      "examples": [
+        {
+          "title": "find vulnerable certificate templates",
+          "cmd": "certipy-ad find -u user@corp.local -p password -dc-ip 10.0.0.1 -vulnerable"
+        }
+      ],
+      "inputs": "domain credentials",
+      "outputs": "enumeration report; certificates on the req subcommand",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "bloodhound-python"
+      ],
+      "refs": [
+        "https://github.com/ly4k/Certipy"
+      ]
+    },
+    {
+      "name": "Responder",
+      "binary": "responder",
+      "category": "activedirectory",
+      "prior": 0.9,
+      "description": "Poisoner for LLMNR/NBT-NS/mDNS in Windows networks: answers broadcast name queries and captures or relays the resulting NTLM hashes.",
+      "packages": {
+        "debian": "responder"
+      },
+      "args": [
+        {
+          "flags": [
+            "-I"
+          ],
+          "takes_arg": true,
+          "text": "network interface to listen on"
+        },
+        {
+          "flags": [
+            "-w"
+          ],
+          "takes_arg": false,
+          "text": "start the WPAD rogue proxy"
+        },
+        {
+          "flags": [
+            "-r"
+          ],
+          "takes_arg": false,
+          "text": "answer NBT-NS queries"
+        },
+        {
+          "flags": [
+            "-f"
+          ],
+          "takes_arg": false,
+          "text": "fingerprint hosts"
+        },
+        {
+          "flags": [
+            "-A"
+          ],
+          "takes_arg": false,
+          "text": "analyze mode: listen without poisoning"
+        },
+        {
+          "flags": [
+            "-v"
+          ],
+          "takes_arg": false,
+          "text": "verbose output"
+        }
+      ],
+      "examples": [
+        {
+          "title": "poison LLMNR/NBT-NS on the local network",
+          "cmd": "sudo responder -I eth0"
+        },
+        {
+          "title": "analyze passively first",
+          "cmd": "sudo responder -I eth0 -A"
+        }
+      ],
+      "inputs": "a network interface on a Windows client network",
+      "outputs": "captured NTLMv2 hashes in /usr/share/responder/logs, crackable with hashcat -m 5600",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "impacket-ntlmrelayx",
+        "mitm6",
+        "hashcat"
+      ],
+      "refs": [
+        "https://github.com/lgandx/Responder"
+      ]
+    },
+    {
+      "name": "mitm6",
+      "binary": "mitm6",
+      "category": "activedirectory",
+      "prior": 0.6,
+      "description": "IPv6 man-in-the-middle: answers DHCPv6 queries in IPv4-first Windows networks and coerces authentication toward ntlmrelayx.",
+      "packages": {
+        "debian": "mitm6"
+      },
+      "args": [
+        {
+          "flags": [
+            "-i"
+          ],
+          "takes_arg": true,
+          "text": "network interface"
+        },
+        {
+          "flags": [
+            "-d"
+          ],
+          "takes_arg": true,
+          "text": "domain to filter on"
+        }
+      ],
+      "examples": [
+        {
+          "title": "spoof DHCPv6 and relay",
+          "cmd": "sudo mitm6 -i eth0"
+        }
+      ],
+      "inputs": "a network interface",
+      "outputs": "spoofed DNS/DHCPv6 answers feeding relays",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "impacket-ntlmrelayx",
+        "responder"
+      ],
+      "refs": [
+        "https://github.com/dirkjanm/mitm6"
+      ]
+    },
+    {
+      "name": "enum4linux-ng",
+      "binary": "enum4linux-ng",
+      "category": "activedirectory",
+      "prior": 0.7,
+      "description": "SMB/RPC reconnaissance against Windows and Samba hosts: users, groups, shares, password policy, OS information.",
+      "packages": {
+        "debian": "enum4linux-ng"
+      },
+      "args": [
+        {
+          "flags": [
+            "-A"
+          ],
+          "takes_arg": false,
+          "text": "run all simple enumeration"
+        },
+        {
+          "flags": [
+            "-u"
+          ],
+          "takes_arg": true,
+          "text": "username"
+        },
+        {
+          "flags": [
+            "-p"
+          ],
+          "takes_arg": true,
+          "text": "password"
+        },
+        {
+          "flags": [
+            "-oJ"
+          ],
+          "takes_arg": true,
+          "text": "write JSON output to this file base name"
+        }
+      ],
+      "examples": [
+        {
+          "title": "enumerate everything unauthenticated",
+          "cmd": "enum4linux-ng -A 10.0.0.5"
+        },
+        {
+          "title": "enumerate with credentials",
+          "cmd": "enum4linux-ng -u user -p password -A 10.0.0.5"
+        }
+      ],
+      "inputs": "a target host running SMB",
+      "outputs": "users, groups, shares and policies on stdout",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "smbmap",
+        "nxc"
+      ],
+      "refs": [
+        "https://github.com/cddmp/enum4linux-ng"
+      ]
+    },
+    {
+      "name": "smbmap",
+      "binary": "smbmap",
+      "category": "activedirectory",
+      "prior": 0.7,
+      "description": "SMB share enumerator: lists shares and permissions, reads contents recursively, uploads/downloads files, executes commands.",
+      "packages": {
+        "debian": "smbmap"
+      },
+      "args": [
+        {
+          "flags": [
+            "-H"
+          ],
+          "takes_arg": true,
+          "text": "target host"
+        },
+        {
+          "flags": [
+            "-u"
+          ],
+          "takes_arg": true,
+          "text": "username"
+        },
+        {
+          "flags": [
+            "-p"
+          ],
+          "takes_arg": true,
+          "text": "password or NTLM hash"
+        },
+        {
+          "flags": [
+            "-d"
+          ],
+          "takes_arg": true,
+          "text": "domain"
+        },
+        {
+          "flags": [
+            "-s"
+          ],
+          "takes_arg": true,
+          "text": "share name"
+        },
+        {
+          "flags": [
+            "-r"
+          ],
+          "takes_arg": false,
+          "text": "list share contents recursively"
+        },
+        {
+          "flags": [
+            "--download"
+          ],
+          "takes_arg": true,
+          "text": "download this remote path"
+        },
+        {
+          "flags": [
+            "-x"
+          ],
+          "takes_arg": true,
+          "text": "execute this command on the target"
+        }
+      ],
+      "examples": [
+        {
+          "title": "list shares and permissions",
+          "cmd": "smbmap -H 10.0.0.5 -u user -p password"
+        },
+        {
+          "title": "read a share recursively",
+          "cmd": "smbmap -H 10.0.0.5 -u user -p password -s public -r"
+        }
+      ],
+      "inputs": "host and optional credentials",
+      "outputs": "share listing with read/write permissions",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "smbclient",
+        "enum4linux-ng"
+      ],
+      "refs": [
+        "https://github.com/ShawnDEvans/smbmap"
+      ]
+    },
+    {
+      "name": "smbclient",
+      "binary": "smbclient",
+      "category": "activedirectory",
+      "prior": 0.7,
+      "description": "The Samba project's own SMB client: ftp-style access to Windows shares, anonymous share listing.",
+      "packages": {
+        "debian": "smbclient"
+      },
+      "args": [
+        {
+          "flags": [
+            "-L"
+          ],
+          "takes_arg": true,
+          "text": "list shares on this host"
+        },
+        {
+          "flags": [
+            "-N"
+          ],
+          "takes_arg": false,
+          "text": "no password (anonymous)"
+        },
+        {
+          "flags": [
+            "-U"
+          ],
+          "takes_arg": true,
+          "text": "username, optionally user%password"
+        },
+        {
+          "flags": [
+            "-c"
+          ],
+          "takes_arg": true,
+          "text": "run these client commands and exit"
+        },
+        {
+          "flags": [
+            "-p"
+          ],
+          "takes_arg": true,
+          "text": "SMB port"
+        }
+      ],
+      "examples": [
+        {
+          "title": "list shares anonymously",
+          "cmd": "smbclient -L //10.0.0.5 -N"
+        },
+        {
+          "title": "connect to a share",
+          "cmd": "smbclient //10.0.0.5/public -U user"
+        }
+      ],
+      "inputs": "//host/share UNC paths",
+      "outputs": "interactive smb shell or command output",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "smbmap"
+      ],
+      "refs": [
+        "https://www.samba.org/samba/docs/current/man-html/smbclient.1.html"
+      ]
+    }
+  ]
+}
