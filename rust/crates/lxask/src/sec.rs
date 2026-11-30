@@ -495,9 +495,10 @@ struct SecLoaded {
 impl SecLoaded {
     fn load(index: &Path, model: &Path, threads: Option<i32>) -> Result<SecLoaded, Error> {
         let security = config::security_adapter_path();
+        let precision = config::precision_adapter_path();
         let model_path = model.to_path_buf();
         let started = std::time::Instant::now();
-        let loading = std::thread::spawn(move || lxask_llm::preload(&model_path, None, None, security.as_deref()));
+        let loading = std::thread::spawn(move || lxask_llm::preload(&model_path, None, precision.as_deref(), security.as_deref()));
         let catalog = load_catalog(index);
         if catalog.is_none() {
             eprintln!("lxask sec: the index has no catalogue; commands are not checked or explained");
@@ -530,9 +531,12 @@ impl SecLoaded {
             let mut b = llm.borrow_mut();
             b.specialize(lxask_core::route::Adapter::Security).and_then(|_| b.sample(m, attempt))
         };
+        // The second look judges under the precision adapter as in the main path:
+        // the security adapter answers, it does not verify, and no release ships
+        // one — Security there is the base model guessing.
         let mut verify_chat = |m: &[Message]| {
             let mut b = llm.borrow_mut();
-            b.specialize(lxask_core::route::Adapter::Security).and_then(|_| b.ask(m))
+            b.specialize(lxask_core::route::Adapter::Precision).and_then(|_| b.ask(m))
         };
         let environment = &self.environment;
         let retriever = &mut self.retriever;
