@@ -5,12 +5,16 @@
 - lxask **never runs the commands it suggests**. It prints them; you decide whether to
   run them. Read every command before you do, especially ones marked `warning:` or
   `unverified:`.
-- It needs no network after installing and sends nothing anywhere. `lxask --share`
-  only prints a link; nothing leaves your machine unless you open it and submit the
-  issue yourself.
-- `lxask --serve` listens on a Unix socket in a directory only your user can open
-  (`$XDG_RUNTIME_DIR/lxask/`) and answers only that user.
-- The installer checks every downloaded file against the release's `SHA256SUMS`.
+- Local answers need no network. By default, lxask checks GitHub for a newer release
+  once a day; it does not send questions in that check. Set `LXASK_UPDATE_CHECK=off`
+  to disable it. `lxask --share` prints a link; it does not submit a report.
+- By default `lxask --serve` answers only your user over a private Unix socket.
+  If you enable `--listen` and configure a remote client, its questions and token
+  travel over unencrypted TCP. Use a trusted network or an encrypted tunnel;
+  see [the server documentation](docs/usage.md).
+- The base installer verifies selected release assets against `SHA256SUMS`. A binary
+  explicitly supplied with `--program` is trusted separately. The optional SecAsk
+  installer checks the pack's structure; that is not a cryptographic integrity check.
 
 ## Reporting a problem
 
