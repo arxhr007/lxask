@@ -97,6 +97,9 @@ release checksums first.
    echo "serve = auto" > ~/.local/share/lxask/settings   # optional: keeps it loaded, ~2 s answers
    ```
 
+   SecAsk too? `secask-pack.json` is one more optional download into the same folder
+   (or skip it and let `lxask sec --install` fetch it later).
+
 Already downloaded the files? `sh install.sh --from DIR` does steps 2 and 3 from that
 folder, without the network.
 
@@ -110,8 +113,18 @@ Real answers, mistakes included: [docs/examples.md](docs/examples.md).
 
 `lxask sec` is an offline assistant for security tooling — scanning, web testing, password
 auditing, reverse engineering, forensics, network analysis, wireless, OSINT. It answers
-from its own curated documentation of the usual Kali/Parrot tools, detects which of them
-your machine actually has, explains flags, and never runs anything:
+from its own curated documentation of 177 Kali/Parrot-era tools, detects which of them
+your machine actually has, explains flags, and never runs anything.
+
+The security knowledge is **not** part of lxask — not everyone installing a command
+assistant wants offensive tooling along with it. It is a one-megabyte download, once,
+for the people who do:
+
+```sh
+lxask sec --install      # downloads secask-pack.json, validates it, done
+```
+
+(Air-gapped? Copy the file over by any means and `lxask sec --install --from FILE` instead.)
 
 ```console
 $ lxask sec "scan this network for open ports and identify running services"
