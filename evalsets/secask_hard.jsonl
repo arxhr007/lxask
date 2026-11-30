@@ -1,0 +1,24 @@
+{"q": "kerberoast the domain and crack service account tickets offline", "cmds": ["GetUserSPNs", "impacket-GetUserSPNs"]}
+{"q": "relay captured ntlm authentication to machines with smb signing off", "cmds": ["ntlmrelayx", "impacket-ntlmrelayx"]}
+{"q": "find and exploit certificate templates vulnerable to esc1 in the domain", "cmds": ["certipy-ad", "certipy"]}
+{"q": "set up a reverse socks tunnel through the compromised host with a single binary", "cmds": ["chisel", "ligolo-proxy", "ligolo-agent"]}
+{"q": "poison ipv6 dns in the network to capture authentication", "cmds": ["mitm6"]}
+{"q": "convert this captured handshake into a format hashcat understands", "cmds": ["hcxpcapngtool"]}
+{"q": "run the pixie dust attack against the wps pin of this access point", "cmds": ["reaver", "bully", "pixiewps"]}
+{"q": "collect bloodhound data from the domain controller for analysis", "cmds": ["bloodhound-python", "nxc", "crackmapexec"]}
+{"q": "identify what kind of hash this string is before cracking it", "cmds": ["hashid", "nth", "hash-identifier"]}
+{"q": "hunt through these windows event logs for signs of the attacker's lateral movement", "cmds": ["chainsaw"]}
+{"q": "check whether this office document has malicious macros before opening it", "cmds": ["olevba", "oleid"]}
+{"q": "fuzz this api endpoint for hidden parameters the developers left in", "cmds": ["arjun"]}
+{"q": "find and exploit command injection in this web form automatically", "cmds": ["commix"]}
+{"q": "crawl this javascript heavy site and enumerate its attack surface", "cmds": ["katana"]}
+{"q": "check which hosts in this subnet have snmp exposed with the default community string", "cmds": ["onesixtyone", "snmpwalk"]}
+{"q": "test if this subdomain pointing to an unclaimed s3 bucket can be taken over", "cmds": ["subjack"]}
+{"q": "see if any of my emails appear in public breach data", "cmds": ["h8mail"]}
+{"q": "log into the windows box over winrm now that we have credentials", "cmds": ["evil-winrm"]}
+{"q": "compare these two malware samples to see how similar their code is", "cmds": ["ssdeep"]}
+{"q": "pull the sql injection vulnerable parameters out of this error heavy php app", "cmds": ["wapiti", "sqlmap"]}
+{"q": "extract the wireless pmkid we captured and get it ready for cracking", "cmds": ["hcxpcapngtool"]}
+{"q": "decompile this android apk to inspect what the app actually does", "cmds": ["apktool", "jadx", "d2j-dex2jar"]}
+{"q": "pivot into the internal network through the compromised dmz host without installing anything on it", "cmds": ["sshuttle", "chisel", "ligolo-proxy"]}
+{"q": "spray this password against all domain accounts without locking anyone out", "cmds": ["nxc", "crackmapexec"]}
