@@ -45,6 +45,6 @@ grep -q "^TAG=.*:-v$VERSION}}" "$ROOT/scripts/install.sh" \
     || { echo "scripts/install.sh does not install v$VERSION: update its TAG line" >&2; exit 1; }
 cp "$ROOT/scripts/install.sh" "$OUT/install.sh"
 cp "$ROOT/LICENSE" "$ROOT/NOTICE" "$OUT/"
-(cd "$OUT" && sha256sum lxask-x86_64-v3 lxask-x86_64 lxask-aarch64-dotprod lxask-aarch64 lxask-*.whl "$NAME" $ADAPTER_NAMES embed.gguf docs.sqlite LICENSE NOTICE install.sh > SHA256SUMS)
+(cd "$OUT" && sha256sum lxask-x86_64-v3 lxask-x86_64 lxask-aarch64-dotprod lxask-aarch64 lxask-*.whl "$NAME" $ADAPTER_NAMES embed.gguf docs.sqlite secask-pack.json LICENSE NOTICE install.sh > SHA256SUMS)
 ls -la "$OUT"
 cat "$OUT/SHA256SUMS"
