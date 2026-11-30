@@ -479,7 +479,7 @@ sdist = { url = "https://files.pythonhosted.org/packages/7f/9a/3ebc0b3ef42b8d9cc
 
 [[package]]
 name = "lxask"
-version = "1.5.13"
+version = "1.5.14"
 source = { editable = "." }
 dependencies = [
     { name = "llama-cpp-python" },
