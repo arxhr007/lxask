@@ -179,6 +179,7 @@ pub struct Llm {
     stop: Vec<u8>,
     restrict_adapter: Option<LlamaLoraAdapter>,
     precision_adapter: Option<LlamaLoraAdapter>,
+    security_adapter: Option<LlamaLoraAdapter>,
     /// which adapter the last specialize() call applied, if one exists
     specialized: Option<route::Adapter>,
     stats: Stats,
@@ -201,6 +202,7 @@ pub struct Weights {
     model: &'static LlamaModel,
     restrict_adapter: Option<LlamaLoraAdapter>,
     precision_adapter: Option<LlamaLoraAdapter>,
+    security_adapter: Option<LlamaLoraAdapter>,
 }
 
 // SAFETY: a llama.cpp model is not changed after loading; handing the loaded model from
@@ -209,7 +211,7 @@ pub struct Weights {
 unsafe impl Send for Weights {}
 
 /// The model at `path`, with the LoRA adapters it is given loaded for it.
-pub fn preload(path: &Path, restrict: Option<&Path>, precision: Option<&Path>) -> Result<Weights, Error> {
+pub fn preload(path: &Path, restrict: Option<&Path>, precision: Option<&Path>, security: Option<&Path>) -> Result<Weights, Error> {
     // llama.cpp repacks Q4_K weights into its own buffers at load. With mmap the file's
     // pages stay resident as well, so the model is held twice: measured 2.0 GB peak with
     // mmap against 1.4 GB without, for a 1.1 GB model file.
@@ -223,17 +225,17 @@ pub fn preload(path: &Path, restrict: Option<&Path>, precision: Option<&Path>) -
         })
         .transpose()
     };
-    let (restrict_adapter, precision_adapter) = (load(restrict)?, load(precision)?);
-    Ok(Weights { model: Box::leak(Box::new(model)), restrict_adapter, precision_adapter })
+    let (restrict_adapter, precision_adapter, security_adapter) = (load(restrict)?, load(precision)?, load(security)?);
+    Ok(Weights { model: Box::leak(Box::new(model)), restrict_adapter, precision_adapter, security_adapter })
 }
 
 impl Llm {
     pub fn load(path: &Path, n_ctx: u32, n_threads: Option<i32>) -> Result<Llm, Error> {
-        Llm::with_model(preload(path, None, None)?, n_ctx, n_threads)
+        Llm::with_model(preload(path, None, None, None)?, n_ctx, n_threads)
     }
 
     pub fn with_model(weights: Weights, n_ctx: u32, n_threads: Option<i32>) -> Result<Llm, Error> {
-        let Weights { model, restrict_adapter, precision_adapter } = weights;
+        let Weights { model, restrict_adapter, precision_adapter, security_adapter } = weights;
         let ctx = model
             .new_context(backend()?, context_params(n_ctx, n_threads.unwrap_or_else(default_threads)))
             .map_err(|e| format!("cannot create a context: {e}"))?;
@@ -246,6 +248,7 @@ impl Llm {
             stop,
             restrict_adapter,
             precision_adapter,
+            security_adapter,
             specialized: None,
             stats: Stats::default(),
         })
@@ -261,10 +264,11 @@ impl Llm {
         let adapter = match which {
             route::Adapter::Restrict => self.restrict_adapter.as_mut(),
             route::Adapter::Precision => self.precision_adapter.as_mut(),
+            route::Adapter::Security => self.security_adapter.as_mut(),
         };
         if let Some(adapter) = adapter {
             self.ctx.lora_adapter_set(adapter, 1.0)?;
-        } else if let Some(any) = self.restrict_adapter.as_mut().or(self.precision_adapter.as_mut()) {
+        } else if let Some(any) = self.restrict_adapter.as_mut().or(self.precision_adapter.as_mut()).or(self.security_adapter.as_mut()) {
             // lora_adapter_remove clears every adapter; its argument is unused upstream
             self.ctx.lora_adapter_remove(any)?;
         }

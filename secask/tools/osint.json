@@ -1,0 +1,111 @@
+{
+  "category": "osint",
+  "tools": [
+    {
+      "name": "sherlock", "binary": "sherlock", "category": "osint", "prior": 0.7,
+      "description": "Username search across hundreds of social networks and sites. Finds accounts matching a username and reports their profile URLs.",
+      "packages": {"debian": "sherlock", "arch": "sherlock"},
+      "args": [
+        {"flags": ["-o"], "takes_arg": true, "text": "output file for results"},
+        {"flags": ["--csv"], "takes_arg": false, "text": "also write results as CSV"},
+        {"flags": ["--xlsx"], "takes_arg": false, "text": "also write results as Excel"},
+        {"flags": ["-s", "--site"], "takes_arg": true, "text": "limit search to this site, repeatable"},
+        {"flags": ["-t", "--timeout"], "takes_arg": true, "text": "seconds to wait per site"},
+        {"flags": ["--tor"], "takes_arg": false, "text": "route requests through Tor"},
+        {"flags": ["--nsfw"], "takes_arg": false, "text": "include NSFW sites in the search"},
+        {"flags": ["--print-found"], "takes_arg": false, "text": "print only sites where the username was found"},
+        {"flags": ["--no-color"], "takes_arg": false, "text": "disable colored output"},
+        {"flags": ["--no-txt"], "takes_arg": false, "text": "do not write the txt result file"}
+      ],
+      "examples": [
+        {"title": "find a username across social networks", "cmd": "sherlock targetuser", "notes": "writes targetuser.txt of found profile URLs; needs internet to query sites"},
+        {"title": "search only specific sites", "cmd": "sherlock targetuser -s github -s twitter"},
+        {"title": "print only hits with CSV export", "cmd": "sherlock targetuser --print-found --csv"}
+      ],
+      "inputs": "usernames as positional arguments",
+      "outputs": "found profile URLs on stdout; txt/csv/xlsx result files",
+      "dependencies": ["internet access for live queries"],
+      "errors": [
+        {"error": "everything reports not found / timeouts", "solution": "site definitions age quickly; update sherlock or use --timeout with a bigger value"}
+      ],
+      "related": ["maigret", "theharvester"],
+      "refs": ["https://github.com/sherlock-project/sherlock"]
+    },
+    {
+      "name": "theHarvester", "binary": "theHarvester", "category": "osint", "prior": 0.7,
+      "description": "OSINT gathering for domains. Collects emails, subdomains, hosts, employee names and open ports/banners from many public sources (search engines, certificate transparency, more).",
+      "packages": {"debian": "theharvester", "arch": "theharvester"},
+      "args": [
+        {"flags": ["-d"], "takes_arg": true, "text": "domain or company name to investigate"},
+        {"flags": ["-b"], "takes_arg": true, "text": "data sources to use, comma-separated, e.g. -b crtsh,duckduckgo; -l lists them"},
+        {"flags": ["-l", "--limit"], "takes_arg": true, "text": "limit results per source"},
+        {"flags": ["-S", "--start"], "takes_arg": true, "text": "start at this result number"},
+        {"flags": ["-f"], "takes_arg": true, "text": "save results to files with this basename (HTML and XML/JSON)"},
+        {"flags": ["-s", "--shodan"], "takes_arg": false, "text": "query Shodan for discovered hosts (needs API key)"},
+        {"flags": ["-v", "--virtual-host"], "takes_arg": false, "text": "verify hostnames via DNS and look for virtual hosts"},
+        {"flags": ["-e"], "takes_arg": true, "text": "DNS server to use for lookups"},
+        {"flags": ["-t"], "takes_arg": true, "text": "check for DNS TLD expansion"},
+        {"flags": ["--screenshot"], "takes_arg": true, "text": "directory to save website screenshots"}
+      ],
+      "examples": [
+        {"title": "gather emails and subdomains of a domain", "cmd": "theHarvester -d example.com -b crtsh,duckduckgo -l 500"},
+        {"title": "run all free sources and save results", "cmd": "theHarvester -d example.com -b all -f harvest"},
+        {"title": "list available data sources", "cmd": "theHarvester -l"}
+      ],
+      "inputs": "a domain with -d and source names with -b",
+      "outputs": "emails, hosts and IPs on stdout; reports with -f",
+      "dependencies": ["internet access; API keys for some sources"],
+      "errors": [
+        {"error": "a source returns nothing", "solution": "many sources need API keys in api-keys.yaml; others rate-limit anonymous queries"}
+      ],
+      "related": ["subfinder", "amass", "sherlock"],
+      "refs": ["https://github.com/laramies/theHarvester"]
+    },
+    {
+      "name": "maigret", "binary": "maigret", "category": "osint", "prior": 0.5,
+      "description": "Username OSINT across thousands of sites. Like sherlock but with a much larger site database and additional account-detail extraction (real names, links between profiles).",
+      "packages": {"debian": "maigret"},
+      "args": [
+        {"flags": ["-a", "--all-sites"], "takes_arg": false, "text": "check all sites, not only the popular top ones"},
+        {"flags": ["--top-sites"], "takes_arg": true, "text": "check the N most popular sites"},
+        {"flags": ["--site"], "takes_arg": true, "text": "check only this site"},
+        {"flags": ["-H", "--html-report"], "takes_arg": false, "text": "write an HTML report"},
+        {"flags": ["--pdf"], "takes_arg": false, "text": "write a PDF report"},
+        {"flags": ["-T", "--timeout"], "takes_arg": true, "text": "seconds to wait per site"},
+        {"flags": ["--tags"], "takes_arg": true, "text": "only check sites with these tags, e.g. --tags photo,dating"},
+        {"flags": ["--no-color"], "takes_arg": false, "text": "disable colored output"}
+      ],
+      "examples": [
+        {"title": "search a username on the most popular sites", "cmd": "maigret targetuser"},
+        {"title": "search everywhere with an HTML report", "cmd": "maigret targetuser -a -H"}
+      ],
+      "inputs": "usernames as positional arguments",
+      "outputs": "found accounts and extracted details; HTML/PDF reports",
+      "dependencies": ["internet access for live queries"],
+      "errors": [],
+      "related": ["sherlock", "theharvester"],
+      "refs": ["https://github.com/soxoj/maigret"]
+    },
+    {
+      "name": "SpiderFoot", "binary": "spiderfoot", "category": "osint", "prior": 0.5,
+      "description": "Automated OSINT collection platform. Crawls 200+ sources for domains, IPs, emails, leaks, dark web mentions and more, correlating everything in a web UI.",
+      "packages": {"debian": "spiderfoot"},
+      "args": [
+        {"flags": ["-l"], "takes_arg": true, "text": "IP:port for the web UI to listen on, e.g. -l 127.0.0.1:5001"},
+        {"flags": ["-d"], "takes_arg": false, "text": "start as a daemon"},
+        {"flags": ["-o"], "takes_arg": true, "text": "output format for CLI mode"},
+        {"flags": ["-s"], "takes_arg": true, "text": "target to scan in CLI mode"},
+        {"flags": ["-M"], "takes_arg": true, "text": "comma-separated modules to run in CLI mode"}
+      ],
+      "examples": [
+        {"title": "start the SpiderFoot web UI", "cmd": "spiderfoot -l 127.0.0.1:5001", "notes": "then open http://127.0.0.1:5001 and create a scan; many modules need API keys"}
+      ],
+      "inputs": "scan targets (domains, IPs, emails, names) via the web UI",
+      "outputs": "web UI correlations; CSV/JSON exports",
+      "dependencies": ["internet access; API keys for many modules"],
+      "errors": [],
+      "related": ["theharvester", "maltego"],
+      "refs": ["https://github.com/smicallef/spiderfoot"]
+    }
+  ]
+}

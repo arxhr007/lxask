@@ -1,0 +1,65 @@
+{"q": "scan my test network 192.168.1.0/24 for open ports and services", "cmds": ["nmap", "masscan", "rustscan", "naabu"]}
+{"q": "find out which hosts are alive on 10.0.0.0/24 without scanning ports", "cmds": ["nmap"]}
+{"q": "scan all 65535 ports of the lab machine at 10.0.0.5", "cmds": ["nmap", "masscan", "rustscan", "naabu"]}
+{"q": "find subdomains of example.com without touching the target", "cmds": ["subfinder", "amass", "assetfinder", "theHarvester"]}
+{"q": "which of these subdomains actually run a website", "cmds": ["httpx"]}
+{"q": "scan ports of the hosts in targets.txt fast", "cmds": ["masscan", "rustscan", "naabu", "nmap"]}
+{"q": "check the lab wordpress site for sql injection in the id parameter", "cmds": ["sqlmap"]}
+{"q": "enumerate hidden directories on my test web server", "cmds": ["gobuster", "ffuf", "feroxbuster"]}
+{"q": "fuzz the login page's password field with a wordlist", "cmds": ["ffuf", "hydra"]}
+{"q": "what technologies is this website built with", "cmds": ["whatweb", "httpx"]}
+{"q": "scan a web server for known vulnerabilities and misconfigurations", "cmds": ["nikto"]}
+{"q": "brute force virtual hosts on the dev server", "cmds": ["ffuf", "gobuster"]}
+{"q": "crack these ntlm hashes with rockyou", "cmds": ["hashcat", "john"]}
+{"q": "what kind of hash is this and how do i crack it", "cmds": ["hashcat", "john"]}
+{"q": "crack the password of this zip file i own", "cmds": ["john", "zip2john", "hashcat"]}
+{"q": "brute force the ssh login of my lab vm", "cmds": ["hydra"]}
+{"q": "build a wordlist from the target company website", "cmds": ["cewl"]}
+{"q": "crack a linux shadow file from the authorized audit", "cmds": ["john", "unshadow", "hashcat"]}
+{"q": "mutate dictionary words with common password rules while cracking", "cmds": ["hashcat", "john"]}
+{"q": "analyze this suspicious elf binary without executing it", "cmds": ["file", "readelf", "strings", "objdump", "radare2", "rabin2", "checksec", "diec"]}
+{"q": "check if this binary is packed and with what", "cmds": ["diec", "upx", "binwalk"]}
+{"q": "disassemble this binary in intel syntax", "cmds": ["objdump", "radare2", "gdb"]}
+{"q": "what libraries does this elf depend on", "cmds": ["readelf", "objdump", "rabin2"]}
+{"q": "scan these samples with my yara rules", "cmds": ["yara"]}
+{"q": "extract the filesystem out of this firmware image", "cmds": ["binwalk"]}
+{"q": "unpack a upx packed binary", "cmds": ["upx"]}
+{"q": "find strings with urls and ip addresses in this malware sample", "cmds": ["strings", "grep"]}
+{"q": "debug this program and break at main", "cmds": ["gdb"]}
+{"q": "check what exploit mitigations this binary has", "cmds": ["checksec", "rabin2"]}
+{"q": "list running processes in this windows memory dump", "cmds": ["vol"]}
+{"q": "find hidden processes in the memory image", "cmds": ["vol"]}
+{"q": "recover deleted files from this disk image", "cmds": ["tsk_recover", "fls", "icat", "foremost", "scalpel"]}
+{"q": "carve images and documents out of unallocated space", "cmds": ["foremost", "scalpel"]}
+{"q": "extract gps coordinates from these photos", "cmds": ["exiftool"]}
+{"q": "what metadata is hidden in this document", "cmds": ["exiftool"]}
+{"q": "build a timeline of everything that happened on this disk", "cmds": ["log2timeline.py", "fls"]}
+{"q": "show the partition layout of this forensic image", "cmds": ["mmls"]}
+{"q": "extract dns queries from this pcap", "cmds": ["tshark", "zeek"]}
+{"q": "capture all traffic on eth0 to a file for later analysis", "cmds": ["tcpdump", "tshark", "dumpcap"]}
+{"q": "which ips talk the most in this capture", "cmds": ["tshark", "zeek"]}
+{"q": "scan this pcap for known attack signatures", "cmds": ["suricata"]}
+{"q": "turn this capture into structured protocol logs", "cmds": ["zeek"]}
+{"q": "extract the tls server names from the capture", "cmds": ["tshark"]}
+{"q": "follow a tcp stream in the pcap to see what was said", "cmds": ["tshark"]}
+{"q": "put my wifi card into monitor mode", "cmds": ["airmon-ng"]}
+{"q": "scan for nearby wireless networks", "cmds": ["airodump-ng", "kismet", "bettercap", "wifite"]}
+{"q": "capture a wpa handshake of my own network for testing", "cmds": ["airodump-ng", "wifite", "bettercap"]}
+{"q": "crack the captured wpa handshake with a wordlist", "cmds": ["aircrack-ng", "hashcat"]}
+{"q": "search for public exploits for apache 2.4.49", "cmds": ["searchsploit", "msfconsole"]}
+{"q": "generate a reverse shell payload for my authorized pentest", "cmds": ["msfvenom", "pwntools"]}
+{"q": "find pop rdi gadgets in this binary", "cmds": ["ROPgadget", "ropgadget", "pwntools"]}
+{"q": "where exactly does the cyclic pattern crash this program", "cmds": ["pwn", "gdb"]}
+{"q": "find accounts with this username across social networks", "cmds": ["sherlock", "maigret"]}
+{"q": "gather emails and subdomains for this company domain", "cmds": ["theHarvester", "amass", "subfinder"]}
+{"q": "look up every mention of this username on the popular sites", "cmds": ["maigret", "sherlock"]}
+{"q": "identify the file type of this unknown artifact", "cmds": ["file", "diec"]}
+{"q": "trace what files and connections this program touches in the sandbox", "cmds": ["strace", "ltrace"]}
+{"q": "fingerprint this suspicious file for a reputation lookup", "cmds": ["sha256sum"]}
+{"q": "investigate this suspicious elf without running it", "cmds": ["file", "readelf", "strings", "objdump", "rabin2", "checksec", "diec"]}
+{"q": "count how many unique domains the capture tried to resolve", "cmds": ["tshark", "sort", "uniq", "zeek"]}
+{"q": "watch the authentication log live while i test", "cmds": ["tail"]}
+{"q": "dump the users table through the sqli on my test app", "cmds": ["sqlmap"]}
+{"q": "enumerate subdomains and then probe which ones serve http", "cmds": ["subfinder", "httpx", "amass"]}
+{"q": "extract metadata of every file recovered from the image", "cmds": ["exiftool"]}
+{"q": "check the security properties of every binary in this directory", "cmds": ["checksec"]}

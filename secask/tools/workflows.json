@@ -1,0 +1,128 @@
+{
+  "workflows": [
+    {
+      "title": "statically analyze a suspicious binary without executing it",
+      "goal": "investigate an unknown or suspicious ELF or PE file safely, never running it",
+      "steps": [
+        {"cmd": "file suspicious.elf", "purpose": "identify the file type, architecture and linking"},
+        {"cmd": "sha256sum suspicious.elf", "purpose": "fingerprint the file for reputation lookups and reporting"},
+        {"cmd": "checksec --file suspicious.elf", "purpose": "see which exploit mitigations are present"},
+        {"cmd": "readelf -h suspicious.elf", "purpose": "inspect the ELF header: type, entry point, machine"},
+        {"cmd": "readelf -d suspicious.elf | grep NEEDED", "purpose": "see which libraries it depends on"},
+        {"cmd": "strings -a suspicious.elf | grep -E 'https?://|/bin/|^[0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+'", "purpose": "hunt for URLs, paths and IP addresses"},
+        {"cmd": "rabin2 -I suspicious.elf", "purpose": "detailed binary metadata with radare2's rabin2"},
+        {"cmd": "objdump -T suspicious.elf", "purpose": "list imported functions; suspicious imports are quick triage signals"},
+        {"cmd": "diec suspicious.elf", "purpose": "detect packers, protectors and compilers"}
+      ],
+      "notes": "never execute the binary to inspect it; dynamic analysis belongs in an isolated sandbox VM, with strace/ltrace or a debugger"
+    },
+    {
+      "title": "analyze a network capture file",
+      "goal": "investigate a PCAP for interesting traffic, credentials, DNS and files",
+      "steps": [
+        {"cmd": "capinfos capture.pcap", "purpose": "capture metadata: duration, packet count, interfaces"},
+        {"cmd": "tshark -r capture.pcap -qz io,phs", "purpose": "protocol hierarchy: what kinds of traffic are present"},
+        {"cmd": "tshark -r capture.pcap -qz endpoints,ip", "purpose": "which IP addresses communicate the most"},
+        {"cmd": "tshark -r capture.pcap -Y 'dns.flags.response == 0' -T fields -e dns.qry.name | sort -u", "purpose": "all unique DNS queries, revealing contacted domains"},
+        {"cmd": "tshark -r capture.pcap -Y http.request -T fields -e http.host -e http.request.uri | sort -u", "purpose": "HTTP requests with hosts and paths"},
+        {"cmd": "tshark -r capture.pcap -Y tls.handshake.extensions_server_name -T fields -e tls.handshake.extensions_server_name | sort -u", "purpose": "TLS server names revealing encrypted-traffic destinations"},
+        {"cmd": "zeek -r capture.pcap local", "purpose": "generate structured conn/dns/http/ssl logs in the current directory"},
+        {"cmd": "suricata -r capture.pcap -c /etc/suricata/suricata.yaml -l suricata-logs/", "purpose": "scan the traffic against IDS signatures for known-bad indicators"}
+      ],
+      "notes": "capinfos ships with wireshark; filter deeper with tshark -Y display filters once interesting traffic is identified"
+    },
+    {
+      "title": "enumerate subdomains of a domain",
+      "goal": "discover the attack surface of a domain, passively first",
+      "steps": [
+        {"cmd": "subfinder -d example.com -silent -o subs.txt", "purpose": "fast passive subdomain enumeration from many sources"},
+        {"cmd": "amass enum -passive -d example.com -o amass.txt", "purpose": "second passive source with different coverage"},
+        {"cmd": "cat subs.txt amass.txt | sort -u > all-subs.txt", "purpose": "merge and deduplicate results"},
+        {"cmd": "httpx -l all-subs.txt -sc -title -td -silent -o live.txt", "purpose": "find which subdomains serve HTTP and what technologies they run"}
+      ],
+      "notes": "passive enumeration does not touch the target; add -active or brute force only when authorized"
+    },
+    {
+      "title": "enumerate a web application's content",
+      "goal": "map hidden paths and files of a web server during authorized testing",
+      "steps": [
+        {"cmd": "whatweb http://testsite", "purpose": "identify the technologies before choosing wordlists"},
+        {"cmd": "nikto -h http://testsite", "purpose": "scan for known files and misconfigurations"},
+        {"cmd": "ffuf -u http://testsite/FUZZ -w /usr/share/wordlists/dirb/common.txt -e .php,.txt,.bak -ac", "purpose": "brute force files and directories with automatic filtering"},
+        {"cmd": "gobuster dir -u http://testsite -w /usr/share/wordlists/dirb/big.txt -x php -o gobuster.txt", "purpose": "second pass with a bigger list for comparison"}
+      ],
+      "notes": "authorized testing only; content discovery creates noticeable request volume"
+    },
+    {
+      "title": "crack password hashes",
+      "goal": "recover passwords from captured or dumped hashes in authorized audits",
+      "steps": [
+        {"cmd": "hashcat --example-hashes | less", "purpose": "identify the hash format and its -m mode number"},
+        {"cmd": "hashcat -m 1000 -a 0 hashes.txt /usr/share/wordlists/rockyou.txt", "purpose": "dictionary attack with a standard wordlist (example: NTLM)"},
+        {"cmd": "hashcat -m 1000 -a 0 hashes.txt /usr/share/wordlists/rockyou.txt -r /usr/share/hashcat/rules/best64.rule", "purpose": "mutate the wordlist with rules for common variations"},
+        {"cmd": "hashcat -m 1000 --show hashes.txt", "purpose": "display recovered passwords"}
+      ],
+      "notes": "match the -m mode exactly to the hash type; john is the alternative engine, especially with its *2john format converters"
+    },
+    {
+      "title": "investigate a Linux memory dump",
+      "goal": "find processes, persistence and artifacts in captured memory with Volatility 3",
+      "steps": [
+        {"cmd": "vol -f memory.raw banners", "purpose": "identify the kernel version the dump came from"},
+        {"cmd": "vol -f memory.raw linux.pslist", "purpose": "list running processes"},
+        {"cmd": "vol -f memory.raw linux.psxview", "purpose": "cross-view processes: hidden processes appear inconsistently"},
+        {"cmd": "vol -f memory.raw linux.bash", "purpose": "recover bash command history from memory"},
+        {"cmd": "vol -f memory.raw linux.sockstat", "purpose": "list network sockets held open"},
+        {"cmd": "vol -f memory.raw linux.envars", "purpose": "process environment variables, often revealing paths and users"},
+        {"cmd": "vol -f memory.raw -o dumped/ linux.proc --pid PID --dump", "purpose": "dump a suspicious process for static analysis"}
+      ],
+      "notes": "linux/mac analysis requires symbol tables matching the exact kernel; build them with dwarf2json"
+    },
+    {
+      "title": "carve and examine files from a disk image",
+      "goal": "recover evidence files from a forensic disk image",
+      "steps": [
+        {"cmd": "mmls disk.img", "purpose": "map the partition layout and note sector offsets"},
+        {"cmd": "fls -rd -o 2048 disk.img", "purpose": "list files including deleted ones"},
+        {"cmd": "tsk_recover -e disk.img recovered/", "purpose": "recover all files including deleted content"},
+        {"cmd": "foremost -t all -i disk.img -o carved/", "purpose": "carve unallocated space by file signatures"},
+        {"cmd": "exiftool -r recovered/ -j > metadata.json", "purpose": "extract metadata of recovered files for provenance"}
+      ],
+      "notes": "never work on original evidence; copy first and verify hashes"
+    },
+    {
+      "title": "scan a network for open ports and services",
+      "goal": "map hosts and services of an authorized network",
+      "steps": [
+        {"cmd": "nmap -sn 192.168.1.0/24", "purpose": "discover live hosts quickly"},
+        {"cmd": "nmap -sV -sC -oN scan.txt 192.168.1.0/24", "purpose": "full service scan with default scripts, saved to a file"},
+        {"cmd": "nmap -p- --min-rate 1000 192.168.1.10 -oN allports.txt", "purpose": "all-ports follow-up on interesting hosts"}
+      ],
+      "notes": "authorized networks only; scanning is visible in target logs"
+    },
+    {
+      "title": "triage a Windows memory dump for persistence",
+      "goal": "find persistence mechanisms in Windows memory with Volatility 3",
+      "steps": [
+        {"cmd": "vol -f memory.raw windows.pslist", "purpose": "baseline process list"},
+        {"cmd": "vol -f memory.raw windows.psxview", "purpose": "processes hidden from some views indicate rootkit behaviour"},
+        {"cmd": "vol -f memory.raw windows.registry.printkey --key 'Software\\Microsoft\\Windows\\CurrentVersion\\Run'", "purpose": "autorun registry keys, the most common persistence location"},
+        {"cmd": "vol -f memory.raw windows.netscan", "purpose": "network connections and listeners active at capture time"},
+        {"cmd": "vol -f memory.raw windows.malfind", "purpose": "injected or otherwise suspicious memory regions"}
+      ],
+      "notes": "also check scheduled tasks and services keys; persistence hunters should compare against a clean baseline"
+    },
+    {
+      "title": "prepare exploit development for a binary",
+      "goal": "assess exploitability and gather exploitation primitives for CTF/authorized research",
+      "steps": [
+        {"cmd": "checksec --file ./vuln", "purpose": "which mitigations are active: RELRO, canary, NX, PIE"},
+        {"cmd": "python3 -c \"from pwn import *; print(cyclic(200).decode())\"", "purpose": "generate a De Bruijn pattern to locate crash offsets"},
+        {"cmd": "gdb -q ./vuln", "purpose": "run with the pattern input and note the faulting register value"},
+        {"cmd": "pwn cyclic -l 0x6161616c", "purpose": "convert the register value into the exact buffer offset"},
+        {"cmd": "ROPgadget --binary ./vuln --only 'pop|ret' | grep 'pop rdi'", "purpose": "find gadgets for a ret2plt/ROP approach"}
+      ],
+      "notes": "CTF and authorized research context; ASLR/NX/canary findings shape the exploitation strategy"
+    }
+  ]
+}

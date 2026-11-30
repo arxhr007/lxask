@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/lxask-core", "crates/lxask-llm", "crates/lxask", "crates/lxask-py"]
+members = ["crates/lxask-core", "crates/lxask-llm", "crates/lxask", "crates/lxask-py", "crates/lxask-sec"]
 
 [workspace.package]
 version = "1.5.11"
@@ -13,6 +13,7 @@ rust-version = "1.80"
 [workspace.dependencies]
 lxask-core = { path = "crates/lxask-core" }
 lxask-llm = { path = "crates/lxask-llm" }
+lxask-sec = { path = "crates/lxask-sec" }
 fancy-regex = "0.20"
 rusqlite = { version = "0.43", features = ["bundled"] }
 half = "2.7"

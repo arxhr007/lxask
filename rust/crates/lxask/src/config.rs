@@ -9,6 +9,10 @@ pub const INDEX_FILENAME: &str = "docs.sqlite";
 pub const ADAPTER_FILENAME: &str = "restrict.gguf";
 /// the precision adapter for every question the restriction adapter does not take
 pub const PRECISION_FILENAME: &str = "precision.gguf";
+/// SecAsk's adapter, used only by `lxask sec`
+pub const SECURITY_FILENAME: &str = "security.gguf";
+/// SecAsk's own documentation index, built on first `lxask sec` use
+pub const SEC_INDEX_FILENAME: &str = "secask.sqlite";
 
 /// `LXASK_*` names also read their old `LINU_*` spelling (lxask_core::setting).
 fn env(name: &str) -> Option<String> {
@@ -68,6 +72,19 @@ pub fn precision_adapter_path() -> Option<PathBuf> {
         return None;
     }
     Some(resolve("LXASK_PRECISION", PRECISION_FILENAME)).filter(|path| path.exists())
+}
+
+/// SecAsk's adapter, if there is one; LXASK_SECURITY=off answers without it.
+pub fn security_adapter_path() -> Option<PathBuf> {
+    if env("LXASK_SECURITY").as_deref() == Some("off") {
+        return None;
+    }
+    Some(resolve("LXASK_SECURITY", SECURITY_FILENAME)).filter(|path| path.exists())
+}
+
+/// SecAsk's documentation index, built from the embedded catalogue when missing or stale.
+pub fn sec_index_path() -> PathBuf {
+    resolve("LXASK_SEC_INDEX", SEC_INDEX_FILENAME)
 }
 
 /// the choices install.sh asked for, as `key = value` lines

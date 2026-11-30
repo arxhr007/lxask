@@ -1,0 +1,1086 @@
+{
+  "category": "support",
+  "tools": [
+    {
+      "name": "grep",
+      "binary": "grep",
+      "category": "support",
+      "prior": 1.0,
+      "description": "Searches text for lines matching a pattern. Ubiquitous in security pipelines: filtering tool output, hunting strings in binaries, parsing logs.",
+      "packages": {
+        "debian": "grep",
+        "arch": "grep",
+        "fedora": "grep"
+      },
+      "args": [
+        {
+          "flags": [
+            "-r",
+            "--recursive"
+          ],
+          "takes_arg": false,
+          "text": "search directories recursively"
+        },
+        {
+          "flags": [
+            "-i"
+          ],
+          "takes_arg": false,
+          "text": "case-insensitive match"
+        },
+        {
+          "flags": [
+            "-v"
+          ],
+          "takes_arg": false,
+          "text": "invert: show non-matching lines"
+        },
+        {
+          "flags": [
+            "-E"
+          ],
+          "takes_arg": false,
+          "text": "extended regular expressions"
+        },
+        {
+          "flags": [
+            "-F"
+          ],
+          "takes_arg": false,
+          "text": "literal string, not a regex"
+        },
+        {
+          "flags": [
+            "-n"
+          ],
+          "takes_arg": false,
+          "text": "show line numbers"
+        },
+        {
+          "flags": [
+            "-o"
+          ],
+          "takes_arg": false,
+          "text": "print only the matching part"
+        },
+        {
+          "flags": [
+            "-c"
+          ],
+          "takes_arg": false,
+          "text": "print only a match count per file"
+        },
+        {
+          "flags": [
+            "-l"
+          ],
+          "takes_arg": false,
+          "text": "print only names of files that match"
+        },
+        {
+          "flags": [
+            "-e"
+          ],
+          "takes_arg": true,
+          "text": "the pattern itself, e.g. for patterns starting with -"
+        },
+        {
+          "flags": [
+            "-A",
+            "-B",
+            "-C"
+          ],
+          "takes_arg": true,
+          "text": "lines of context after / before / around each match"
+        }
+      ],
+      "examples": [
+        {
+          "title": "find URLs inside a binary's strings output",
+          "cmd": "strings -a malware.exe | grep -E 'https?://'"
+        },
+        {
+          "title": "search logs recursively for an IP",
+          "cmd": "grep -r '10.0.0.5' /var/log/ -n"
+        }
+      ],
+      "inputs": "a pattern and files, or stdin",
+      "outputs": "matching lines on stdout",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "strings",
+        "awk",
+        "sed"
+      ],
+      "refs": [
+        "https://man7.org/linux/man-pages/man1/grep.1.html"
+      ]
+    },
+    {
+      "name": "sort",
+      "binary": "sort",
+      "category": "support",
+      "prior": 0.9,
+      "description": "Sorts lines of text. Used constantly in pipelines: deduplicating enumeration results, ordering IPs, ranking counts.",
+      "packages": {
+        "debian": "coreutils",
+        "arch": "coreutils",
+        "fedora": "coreutils"
+      },
+      "args": [
+        {
+          "flags": [
+            "-u",
+            "--unique"
+          ],
+          "takes_arg": false,
+          "text": "drop duplicate lines"
+        },
+        {
+          "flags": [
+            "-n"
+          ],
+          "takes_arg": false,
+          "text": "numeric sort"
+        },
+        {
+          "flags": [
+            "-r"
+          ],
+          "takes_arg": false,
+          "text": "reverse order"
+        },
+        {
+          "flags": [
+            "-t"
+          ],
+          "takes_arg": true,
+          "text": "field separator"
+        },
+        {
+          "flags": [
+            "-k"
+          ],
+          "takes_arg": true,
+          "text": "sort by this field, e.g. -k2"
+        },
+        {
+          "flags": [
+            "-h"
+          ],
+          "takes_arg": false,
+          "text": "human-readable numbers (K, M, G)"
+        },
+        {
+          "flags": [
+            "-V"
+          ],
+          "takes_arg": false,
+          "text": "version-aware sort"
+        }
+      ],
+      "examples": [
+        {
+          "title": "merge and deduplicate subdomain lists",
+          "cmd": "cat subs.txt amass.txt | sort -u > all-subs.txt"
+        },
+        {
+          "title": "count unique DNS queries",
+          "cmd": "tshark -r capture.pcap -Y dns -T fields -e dns.qry.name | sort | uniq -c | sort -rn | head"
+        }
+      ],
+      "inputs": "files or stdin",
+      "outputs": "sorted lines on stdout",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "uniq",
+        "grep"
+      ],
+      "refs": [
+        "https://man7.org/linux/man-pages/man1/sort.1.html"
+      ]
+    },
+    {
+      "name": "uniq",
+      "binary": "uniq",
+      "category": "support",
+      "prior": 0.7,
+      "description": "Filters repeated adjacent lines. With -c after sort, counts how often each value appears — the classic frequency analysis idiom.",
+      "packages": {
+        "debian": "coreutils",
+        "arch": "coreutils",
+        "fedora": "coreutils"
+      },
+      "args": [
+        {
+          "flags": [
+            "-c"
+          ],
+          "takes_arg": false,
+          "text": "prefix each line with its count"
+        },
+        {
+          "flags": [
+            "-u"
+          ],
+          "takes_arg": false,
+          "text": "print only unique lines"
+        },
+        {
+          "flags": [
+            "-d"
+          ],
+          "takes_arg": false,
+          "text": "print only duplicated lines"
+        }
+      ],
+      "examples": [
+        {
+          "title": "rank values by frequency",
+          "cmd": "sort input.txt | uniq -c | sort -rn | head -20"
+        }
+      ],
+      "inputs": "sorted lines on stdin or a file",
+      "outputs": "deduplicated/counted lines",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "sort"
+      ],
+      "refs": [
+        "https://man7.org/linux/man-pages/man1/uniq.1.html"
+      ]
+    },
+    {
+      "name": "head",
+      "binary": "head",
+      "category": "support",
+      "prior": 0.9,
+      "description": "Prints the first lines of input. Used to preview large outputs and limit lists in pipelines.",
+      "packages": {
+        "debian": "coreutils",
+        "arch": "coreutils",
+        "fedora": "coreutils"
+      },
+      "args": [
+        {
+          "flags": [
+            "-n"
+          ],
+          "takes_arg": true,
+          "text": "number of lines, e.g. -n 20; bare numbers like -20 also work"
+        },
+        {
+          "flags": [
+            "-c"
+          ],
+          "takes_arg": true,
+          "text": "number of bytes"
+        },
+        {
+          "flags": [
+            "-q"
+          ],
+          "takes_arg": false,
+          "text": "no filename headers with multiple files"
+        }
+      ],
+      "examples": [
+        {
+          "title": "preview the first strings of a binary",
+          "cmd": "strings -a binary | head -50"
+        }
+      ],
+      "inputs": "files or stdin",
+      "outputs": "first N lines/bytes",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "tail",
+        "less"
+      ],
+      "refs": [
+        "https://man7.org/linux/man-pages/man1/head.1.html"
+      ]
+    },
+    {
+      "name": "tail",
+      "binary": "tail",
+      "category": "support",
+      "prior": 0.9,
+      "description": "Prints the last lines of input; -f follows a growing file, standard for watching live logs during a test.",
+      "packages": {
+        "debian": "coreutils",
+        "arch": "coreutils",
+        "fedora": "coreutils"
+      },
+      "args": [
+        {
+          "flags": [
+            "-n"
+          ],
+          "takes_arg": true,
+          "text": "number of lines, e.g. -n 20"
+        },
+        {
+          "flags": [
+            "-f"
+          ],
+          "takes_arg": false,
+          "text": "follow: keep printing as the file grows"
+        },
+        {
+          "flags": [
+            "-F"
+          ],
+          "takes_arg": false,
+          "text": "follow even across rotation"
+        },
+        {
+          "flags": [
+            "-c"
+          ],
+          "takes_arg": true,
+          "text": "number of bytes"
+        }
+      ],
+      "examples": [
+        {
+          "title": "watch the auth log live during a test",
+          "cmd": "tail -f /var/log/auth.log"
+        }
+      ],
+      "inputs": "files or stdin",
+      "outputs": "last N lines/bytes, continuously with -f",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "head",
+        "less"
+      ],
+      "refs": [
+        "https://man7.org/linux/man-pages/man1/tail.1.html"
+      ]
+    },
+    {
+      "name": "cat",
+      "binary": "cat",
+      "category": "support",
+      "prior": 0.9,
+      "description": "Prints file contents; concatenates several files, e.g. merging enumeration result files before deduplication.",
+      "packages": {
+        "debian": "coreutils",
+        "arch": "coreutils",
+        "fedora": "coreutils"
+      },
+      "args": [
+        {
+          "flags": [
+            "-n"
+          ],
+          "takes_arg": false,
+          "text": "number output lines"
+        },
+        {
+          "flags": [
+            "-A"
+          ],
+          "takes_arg": false,
+          "text": "show non-printing characters"
+        }
+      ],
+      "examples": [
+        {
+          "title": "merge subdomain lists",
+          "cmd": "cat subs1.txt subs2.txt | sort -u > all.txt"
+        }
+      ],
+      "inputs": "files",
+      "outputs": "file contents on stdout",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "sort",
+        "less"
+      ],
+      "refs": [
+        "https://man7.org/linux/man-pages/man1/cat.1.html"
+      ]
+    },
+    {
+      "name": "awk",
+      "binary": "awk",
+      "category": "support",
+      "prior": 0.7,
+      "description": "Field-oriented text processing. Extracts columns from tool output: awk '{print $1}' is the standard way to isolate IPs, hosts or values.",
+      "packages": {
+        "debian": "mawk",
+        "arch": "gawk",
+        "fedora": "gawk"
+      },
+      "args": [
+        {
+          "flags": [
+            "-F"
+          ],
+          "takes_arg": true,
+          "text": "field separator, e.g. -F: or -F'\\t'"
+        },
+        {
+          "flags": [
+            "-v"
+          ],
+          "takes_arg": true,
+          "text": "set a variable, e.g. -v OFS=:"
+        },
+        {
+          "flags": [
+            "-f"
+          ],
+          "takes_arg": true,
+          "text": "read the program from a file"
+        }
+      ],
+      "examples": [
+        {
+          "title": "extract just IPs from nmap output",
+          "cmd": "grep 'Nmap scan report' scan.txt | awk '{print $NF}'"
+        },
+        {
+          "title": "pull the first field of host:port results",
+          "cmd": "cat open.txt | awk -F: '{print $1}' | sort -u"
+        }
+      ],
+      "inputs": "a program and files/stdin",
+      "outputs": "processed lines",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "grep",
+        "sed",
+        "cut"
+      ],
+      "refs": [
+        "https://man7.org/linux/man-pages/man1/awk.1.html"
+      ]
+    },
+    {
+      "name": "sed",
+      "binary": "sed",
+      "category": "support",
+      "prior": 0.7,
+      "description": "Stream editor. Search/replace and filtering on streams: cleaning tool output, rewriting lists into commands.",
+      "packages": {
+        "debian": "sed",
+        "arch": "sed",
+        "fedora": "sed"
+      },
+      "args": [
+        {
+          "flags": [
+            "-n"
+          ],
+          "takes_arg": false,
+          "text": "suppress automatic printing; combine with p to select lines"
+        },
+        {
+          "flags": [
+            "-e"
+          ],
+          "takes_arg": true,
+          "text": "script argument"
+        },
+        {
+          "flags": [
+            "-E"
+          ],
+          "takes_arg": false,
+          "text": "extended regular expressions"
+        },
+        {
+          "flags": [
+            "-i"
+          ],
+          "takes_arg": false,
+          "text": "edit the file in place (use on copies, not evidence)"
+        }
+      ],
+      "examples": [
+        {
+          "title": "strip comments and blank lines from a list",
+          "cmd": "sed '/^#/d; /^$/d' targets.txt"
+        }
+      ],
+      "inputs": "a script and files/stdin",
+      "outputs": "transformed text",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "grep",
+        "awk"
+      ],
+      "refs": [
+        "https://man7.org/linux/man-pages/man1/sed.1.html"
+      ]
+    },
+    {
+      "name": "cut",
+      "binary": "cut",
+      "category": "support",
+      "prior": 0.6,
+      "description": "Cuts columns out of lines by delimiter or position — a simpler awk for uniform data like CSV tool output.",
+      "packages": {
+        "debian": "coreutils",
+        "arch": "coreutils",
+        "fedora": "coreutils"
+      },
+      "args": [
+        {
+          "flags": [
+            "-d"
+          ],
+          "takes_arg": true,
+          "text": "field delimiter, e.g. -d:"
+        },
+        {
+          "flags": [
+            "-f"
+          ],
+          "takes_arg": true,
+          "text": "fields to keep, e.g. -f1,3"
+        },
+        {
+          "flags": [
+            "-c"
+          ],
+          "takes_arg": true,
+          "text": "character positions to keep"
+        }
+      ],
+      "examples": [
+        {
+          "title": "extract usernames from /etc/passwd format",
+          "cmd": "cut -d: -f1 passwd.txt"
+        }
+      ],
+      "inputs": "files or stdin",
+      "outputs": "selected columns",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "awk",
+        "sort"
+      ],
+      "refs": [
+        "https://man7.org/linux/man-pages/man1/cut.1.html"
+      ]
+    },
+    {
+      "name": "sha256sum",
+      "binary": "sha256sum",
+      "category": "support",
+      "prior": 0.7,
+      "description": "Computes SHA-256 checksums. Standard first step in malware triage and evidence handling: fingerprint files for reputation lookups and chain-of-custody records.",
+      "packages": {
+        "debian": "coreutils",
+        "arch": "coreutils",
+        "fedora": "coreutils"
+      },
+      "args": [
+        {
+          "flags": [
+            "-c",
+            "--check"
+          ],
+          "takes_arg": false,
+          "text": "verify files against a checksum list"
+        },
+        {
+          "flags": [
+            "-b"
+          ],
+          "takes_arg": false,
+          "text": "binary mode"
+        }
+      ],
+      "examples": [
+        {
+          "title": "fingerprint a suspicious file",
+          "cmd": "sha256sum suspicious.elf"
+        },
+        {
+          "title": "hash a whole evidence directory",
+          "cmd": "sha256sum evidence/* > hashes.txt"
+        }
+      ],
+      "inputs": "files",
+      "outputs": "hash and filename per line",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "file",
+        "strings"
+      ],
+      "refs": [
+        "https://man7.org/linux/man-pages/man1/sha256sum.1.html"
+      ]
+    },
+    {
+      "name": "curl",
+      "binary": "curl",
+      "category": "support",
+      "prior": 0.8,
+      "description": "Transfers data over HTTP and many other protocols. Used in security work to probe endpoints manually, fetch files and replay requests.",
+      "packages": {
+        "debian": "curl",
+        "arch": "curl",
+        "fedora": "curl"
+      },
+      "args": [
+        {
+          "flags": [
+            "-s"
+          ],
+          "takes_arg": false,
+          "text": "silent, no progress meter"
+        },
+        {
+          "flags": [
+            "-i"
+          ],
+          "takes_arg": false,
+          "text": "show response headers with the body"
+        },
+        {
+          "flags": [
+            "-I"
+          ],
+          "takes_arg": false,
+          "text": "headers only (HEAD request)"
+        },
+        {
+          "flags": [
+            "-v"
+          ],
+          "takes_arg": false,
+          "text": "verbose: show the request/response exchange"
+        },
+        {
+          "flags": [
+            "-k"
+          ],
+          "takes_arg": false,
+          "text": "skip TLS certificate verification"
+        },
+        {
+          "flags": [
+            "-o"
+          ],
+          "takes_arg": true,
+          "text": "write the body to this file"
+        },
+        {
+          "flags": [
+            "-X"
+          ],
+          "takes_arg": true,
+          "text": "HTTP method, e.g. -X POST"
+        },
+        {
+          "flags": [
+            "-d"
+          ],
+          "takes_arg": true,
+          "text": "request body data"
+        },
+        {
+          "flags": [
+            "-H"
+          ],
+          "takes_arg": true,
+          "text": "extra header"
+        },
+        {
+          "flags": [
+            "-L"
+          ],
+          "takes_arg": false,
+          "text": "follow redirects"
+        },
+        {
+          "flags": [
+            "-u"
+          ],
+          "takes_arg": true,
+          "text": "user:password for authentication"
+        }
+      ],
+      "examples": [
+        {
+          "title": "inspect what a server actually returns",
+          "cmd": "curl -sv https://testsite -o /dev/null"
+        },
+        {
+          "title": "probe an endpoint with a custom header",
+          "cmd": "curl -s -H 'X-Forwarded-For: 127.0.0.1' http://testsite/admin"
+        }
+      ],
+      "inputs": "URLs",
+      "outputs": "response body/headers on stdout",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "wget",
+        "httpx"
+      ],
+      "refs": [
+        "https://curl.se/docs/manpage.html"
+      ]
+    },
+    {
+      "name": "wget",
+      "binary": "wget",
+      "category": "support",
+      "prior": 0.6,
+      "description": "Downloads files over HTTP/HTTPS/FTP. Used to fetch wordlists, tools and files during setup and research.",
+      "packages": {
+        "debian": "wget",
+        "arch": "wget",
+        "fedora": "wget"
+      },
+      "args": [
+        {
+          "flags": [
+            "-O"
+          ],
+          "takes_arg": true,
+          "text": "write to this file"
+        },
+        {
+          "flags": [
+            "-q"
+          ],
+          "takes_arg": false,
+          "text": "quiet"
+        },
+        {
+          "flags": [
+            "-c"
+          ],
+          "takes_arg": false,
+          "text": "continue a partial download"
+        },
+        {
+          "flags": [
+            "--no-check-certificate"
+          ],
+          "takes_arg": false,
+          "text": "skip TLS verification"
+        },
+        {
+          "flags": [
+            "-r"
+          ],
+          "takes_arg": false,
+          "text": "download recursively"
+        }
+      ],
+      "examples": [
+        {
+          "title": "download a wordlist",
+          "cmd": "wget -q https://example.com/rockyou.txt"
+        }
+      ],
+      "inputs": "URLs",
+      "outputs": "downloaded files",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "curl"
+      ],
+      "refs": [
+        "https://www.gnu.org/software/wget/manual/wget.html"
+      ]
+    },
+    {
+      "name": "wc",
+      "binary": "wc",
+      "category": "support",
+      "prior": 0.6,
+      "description": "Counts lines, words and bytes. `wc -l` sizes up enumeration results and wordlists.",
+      "packages": {
+        "debian": "coreutils",
+        "arch": "coreutils",
+        "fedora": "coreutils"
+      },
+      "args": [
+        {
+          "flags": [
+            "-l"
+          ],
+          "takes_arg": false,
+          "text": "count lines"
+        },
+        {
+          "flags": [
+            "-w"
+          ],
+          "takes_arg": false,
+          "text": "count words"
+        },
+        {
+          "flags": [
+            "-c"
+          ],
+          "takes_arg": false,
+          "text": "count bytes"
+        }
+      ],
+      "examples": [
+        {
+          "title": "count discovered subdomains",
+          "cmd": "wc -l all-subs.txt"
+        }
+      ],
+      "inputs": "files or stdin",
+      "outputs": "counts on stdout",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "sort",
+        "uniq"
+      ],
+      "refs": [
+        "https://man7.org/linux/man-pages/man1/wc.1.html"
+      ]
+    },
+    {
+      "name": "less",
+      "binary": "less",
+      "category": "support",
+      "prior": 0.6,
+      "description": "Terminal pager for reading long output: binary analysis listings, scan results, logs.",
+      "packages": {
+        "debian": "less",
+        "arch": "less",
+        "fedora": "less"
+      },
+      "args": [
+        {
+          "flags": [
+            "-S"
+          ],
+          "takes_arg": false,
+          "text": "chop long lines instead of wrapping"
+        },
+        {
+          "flags": [
+            "-N"
+          ],
+          "takes_arg": false,
+          "text": "show line numbers"
+        },
+        {
+          "flags": [
+            "-i"
+          ],
+          "takes_arg": false,
+          "text": "case-insensitive search"
+        },
+        {
+          "flags": [
+            "-R"
+          ],
+          "takes_arg": false,
+          "text": "interpret color escapes"
+        }
+      ],
+      "examples": [
+        {
+          "title": "page through disassembly output",
+          "cmd": "objdump -d -M intel binary | less"
+        }
+      ],
+      "inputs": "files or piped output",
+      "outputs": "interactive paged view",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "head",
+        "tail"
+      ],
+      "refs": [
+        "https://man7.org/linux/man-pages/man1/less.1.html"
+      ]
+    },
+    {
+      "name": "ss",
+      "binary": "ss",
+      "category": "support",
+      "prior": 0.8,
+      "description": "Inspects sockets: listening ports, established connections, and the processes behind them. The standard answer to what is listening on a port.",
+      "packages": {
+        "debian": "iproute2",
+        "arch": "iproute2",
+        "fedora": "iproute2"
+      },
+      "args": [
+        {
+          "flags": [
+            "-t"
+          ],
+          "takes_arg": false,
+          "text": "TCP sockets"
+        },
+        {
+          "flags": [
+            "-u"
+          ],
+          "takes_arg": false,
+          "text": "UDP sockets"
+        },
+        {
+          "flags": [
+            "-l"
+          ],
+          "takes_arg": false,
+          "text": "listening sockets only"
+        },
+        {
+          "flags": [
+            "-p"
+          ],
+          "takes_arg": false,
+          "text": "show the process using each socket"
+        },
+        {
+          "flags": [
+            "-n"
+          ],
+          "takes_arg": false,
+          "text": "numeric output, no name resolution"
+        },
+        {
+          "flags": [
+            "-a"
+          ],
+          "takes_arg": false,
+          "text": "all sockets"
+        },
+        {
+          "flags": [
+            "-s"
+          ],
+          "takes_arg": false,
+          "text": "summary statistics"
+        }
+      ],
+      "examples": [
+        {
+          "title": "list listening TCP ports with their processes",
+          "cmd": "sudo ss -ltnp"
+        },
+        {
+          "title": "show all tcp connections",
+          "cmd": "ss -tan"
+        }
+      ],
+      "inputs": "no arguments needed; filters as trailing expressions",
+      "outputs": "socket table on stdout",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "nmap",
+        "tcpdump"
+      ],
+      "refs": [
+        "https://man7.org/linux/man-pages/man8/ss.8.html"
+      ]
+    },
+    {
+      "name": "ip",
+      "binary": "ip",
+      "category": "support",
+      "prior": 0.8,
+      "description": "Network interface and routing configuration: addresses, links, routes. Reading them is the first step of any network investigation.",
+      "packages": {
+        "debian": "iproute2",
+        "arch": "iproute2",
+        "fedora": "iproute2"
+      },
+      "args": [
+        {
+          "flags": [
+            "address"
+          ],
+          "takes_arg": false,
+          "text": "verb: interface addresses (ip address show)"
+        },
+        {
+          "flags": [
+            "link"
+          ],
+          "takes_arg": false,
+          "text": "verb: network interfaces (ip link show)"
+        },
+        {
+          "flags": [
+            "route"
+          ],
+          "takes_arg": false,
+          "text": "verb: routing table (ip route show)"
+        },
+        {
+          "flags": [
+            "-4"
+          ],
+          "takes_arg": false,
+          "text": "IPv4 only"
+        },
+        {
+          "flags": [
+            "-6"
+          ],
+          "takes_arg": false,
+          "text": "IPv6 only"
+        },
+        {
+          "flags": [
+            "-br",
+            "-brief"
+          ],
+          "takes_arg": false,
+          "text": "brief output"
+        }
+      ],
+      "subcommands": [
+        "address",
+        "link",
+        "route"
+      ],
+      "examples": [
+        {
+          "title": "show interface addresses",
+          "cmd": "ip -br address"
+        },
+        {
+          "title": "show the routing table",
+          "cmd": "ip route"
+        }
+      ],
+      "inputs": "verbs address/link/route and their arguments",
+      "outputs": "interface/route tables on stdout",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "ss",
+        "tcpdump"
+      ],
+      "refs": [
+        "https://man7.org/linux/man-pages/man8/ip.8.html"
+      ]
+    }
+  ]
+}

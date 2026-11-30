@@ -249,6 +249,8 @@ fn adapter(question: &str, catalog: Option<PyRef<'_, Catalog>>) -> &'static str 
     match lxask_core::route::adapter(question, catalog.as_ref().map(|c| &c.inner)) {
         lxask_core::route::Adapter::Restrict => "restrict",
         lxask_core::route::Adapter::Precision => "precision",
+        // routing never yields Security: it applies to `lxask sec` only, not this API
+        lxask_core::route::Adapter::Security => "security",
     }
 }
 

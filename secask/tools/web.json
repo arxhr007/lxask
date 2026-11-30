@@ -1,0 +1,273 @@
+{
+  "category": "web",
+  "tools": [
+    {
+      "name": "sqlmap", "binary": "sqlmap", "category": "web", "prior": 0.9,
+      "description": "Automatic SQL injection and database takeover tool. Detects and exploits SQL injection flaws in web applications and can enumerate databases, tables and data.",
+      "packages": {"debian": "sqlmap", "arch": "sqlmap", "fedora": "sqlmap"},
+      "args": [
+        {"flags": ["-u"], "takes_arg": true, "text": "target URL, e.g. -u 'http://site/page.php?id=1'"},
+        {"flags": ["-r"], "takes_arg": true, "text": "load the HTTP request from a file (e.g. one saved from Burp)"},
+        {"flags": ["--data"], "takes_arg": true, "text": "POST data string to send"},
+        {"flags": ["--cookie"], "takes_arg": true, "text": "HTTP Cookie header value, for authenticated testing"},
+        {"flags": ["-p"], "takes_arg": true, "text": "test only this parameter"},
+        {"flags": ["--level"], "takes_arg": true, "text": "level of tests to perform, 1-5 (default 1)"},
+        {"flags": ["--risk"], "takes_arg": true, "text": "risk of tests to perform, 1-3 (default 1)"},
+        {"flags": ["--dbs"], "takes_arg": false, "text": "enumerate database names"},
+        {"flags": ["--tables"], "takes_arg": false, "text": "enumerate tables of the database"},
+        {"flags": ["--columns"], "takes_arg": false, "text": "enumerate columns of the table"},
+        {"flags": ["--dump"], "takes_arg": false, "text": "dump the entries of the selected table or database"},
+        {"flags": ["-D"], "takes_arg": true, "text": "database name to use for enumeration"},
+        {"flags": ["-T"], "takes_arg": true, "text": "table name to use for enumeration"},
+        {"flags": ["-C"], "takes_arg": true, "text": "column names to use for enumeration"},
+        {"flags": ["--batch"], "takes_arg": false, "text": "never ask for input, use default answers"},
+        {"flags": ["--random-agent"], "takes_arg": false, "text": "use a randomly selected User-Agent header"},
+        {"flags": ["--dbms"], "takes_arg": true, "text": "force the backend DBMS, e.g. mysql, postgresql"},
+        {"flags": ["--technique"], "takes_arg": true, "text": "injection techniques to use, letters from BEUSTQ"},
+        {"flags": ["--os-shell"], "takes_arg": false, "text": "attempt to spawn an interactive OS shell"},
+        {"flags": ["--forms"], "takes_arg": false, "text": "parse and test forms on the target page"},
+        {"flags": ["--crawl"], "takes_arg": true, "text": "crawl the website this many levels deep and test what is found"},
+        {"flags": ["--threads"], "takes_arg": true, "text": "maximum concurrent HTTP requests"},
+        {"flags": ["--flush-session"], "takes_arg": false, "text": "discard stored session data for the target"}
+      ],
+      "examples": [
+        {"title": "test a GET parameter for SQL injection", "cmd": "sqlmap -u 'http://testsite/page.php?id=1' --batch", "notes": "only against systems you are authorized to test"},
+        {"title": "list the databases behind a vulnerable page", "cmd": "sqlmap -u 'http://testsite/page.php?id=1' --dbs --batch"},
+        {"title": "dump a specific table", "cmd": "sqlmap -u 'http://testsite/page.php?id=1' -D mydb -T users --dump --batch"},
+        {"title": "test a login form using a saved request", "cmd": "sqlmap -r request.txt -p username --batch", "notes": "save the full HTTP request from Burp or browser dev tools into request.txt"},
+        {"title": "test POST data", "cmd": "sqlmap -u 'http://testsite/login' --data='user=a&pass=b' --batch"}
+      ],
+      "inputs": "URLs with -u, raw requests with -r; stores session state under ~/.local/share/sqlmap",
+      "outputs": "console findings; dumped data as CSV files in the output directory",
+      "dependencies": ["python3"],
+      "errors": [
+        {"error": "all tested parameters do not appear to be injectable", "solution": "raise --level/--risk for more tests, check you are authorized, or test a parameter that actually reaches the database"},
+        {"error": "connection timed out to the target", "solution": "check reachability of the target URL; sqlmap needs network access to it"},
+        {"error": "you have not specified the correct parameter with -p", "solution": "use -p to name exactly the parameter to test when several are present"}
+      ],
+      "related": ["burpsuite", "zaproxy", "nikto"],
+      "refs": ["https://github.com/sqlmapproject/sqlmap/wiki/Usage"]
+    },
+    {
+      "name": "gobuster", "binary": "gobuster", "category": "web", "prior": 0.8,
+      "description": "Brute-forces paths and objects on web servers and DNS. Finds hidden directories, files, virtual hosts and subdomains using wordlists.",
+      "packages": {"debian": "gobuster", "arch": "gobuster"},
+      "subcommands": ["dir", "dns", "vhost", "fuzz", "s3", "gcs", "tftp"],
+      "args": [
+        {"flags": ["dir"], "takes_arg": false, "text": "subcommand: brute force directories and files on a web server"},
+        {"flags": ["dns"], "takes_arg": false, "text": "subcommand: brute force DNS subdomains"},
+        {"flags": ["vhost"], "takes_arg": false, "text": "subcommand: brute force virtual host names"},
+        {"flags": ["fuzz"], "takes_arg": false, "text": "subcommand: fuzz parts of a URL where the word FUZZ is placed"},
+        {"flags": ["-u"], "takes_arg": true, "text": "target URL (dir/vhost/fuzz modes)"},
+        {"flags": ["-d"], "takes_arg": true, "text": "target domain (dns mode)"},
+        {"flags": ["-w"], "takes_arg": true, "text": "wordlist file to use"},
+        {"flags": ["-x"], "takes_arg": true, "text": "file extensions to search for, e.g. -x php,txt,html"},
+        {"flags": ["-t"], "takes_arg": true, "text": "number of concurrent threads"},
+        {"flags": ["-o"], "takes_arg": true, "text": "output file"},
+        {"flags": ["-s"], "takes_arg": true, "text": "positive status codes to show (dir mode)"},
+        {"flags": ["-b"], "takes_arg": true, "text": "negative status codes to hide"},
+        {"flags": ["-k"], "takes_arg": false, "text": "skip TLS certificate verification"},
+        {"flags": ["-q"], "takes_arg": false, "text": "quiet output, no banner"},
+        {"flags": ["--no-error"], "takes_arg": false, "text": "do not print connection errors"},
+        {"flags": ["-c"], "takes_arg": true, "text": "cookies to send with requests"},
+        {"flags": ["-H"], "takes_arg": true, "text": "extra HTTP header, e.g. -H 'Authorization: Bearer x'"},
+        {"flags": ["--timeout"], "takes_arg": true, "text": "HTTP timeout per request, e.g. 10s"},
+        {"flags": ["-r", "--follow-redirect"], "takes_arg": false, "text": "follow redirects"}
+      ],
+      "examples": [
+        {"title": "enumerate directories of a web server", "cmd": "gobuster dir -u http://testsite -w /usr/share/wordlists/dirb/common.txt"},
+        {"title": "enumerate directories including php and txt files", "cmd": "gobuster dir -u http://testsite -w /usr/share/wordlists/dirb/common.txt -x php,txt"},
+        {"title": "brute force subdomains of a domain", "cmd": "gobuster dns -d example.com -w /usr/share/wordlists/subdomains.txt"},
+        {"title": "fuzz a parameter with a wordlist", "cmd": "gobuster fuzz -u 'http://testsite/item.php?id=FUZZ' -w ids.txt"}
+      ],
+      "inputs": "URL or domain plus a wordlist; standard wordlists live under /usr/share/wordlists on Kali",
+      "outputs": "matching paths with status codes on stdout; file with -o",
+      "dependencies": [],
+      "errors": [
+        {"error": "the server returns the same status code for everything", "solution": "use -b to filter the wildcard response status code, or use ffuf with filtering"},
+        {"error": "unable to connect or context deadline exceeded on every request", "solution": "check the URL and network; use -k for self-signed TLS certificates"}
+      ],
+      "related": ["ffuf", "feroxbuster", "dirb"],
+      "refs": ["https://github.com/OJ/gobuster"]
+    },
+    {
+      "name": "ffuf", "binary": "ffuf", "category": "web", "prior": 0.8,
+      "description": "Fast web fuzzer. Brute-forces directories, files, parameters, virtual hosts and any part of an HTTP request wherever the keyword FUZZ is placed, with powerful response filtering.",
+      "packages": {"debian": "ffuf", "arch": "ffuf"},
+      "args": [
+        {"flags": ["-u"], "takes_arg": true, "text": "target URL containing the keyword FUZZ where input goes"},
+        {"flags": ["-w"], "takes_arg": true, "text": "wordlist file; can be wordlist:ALIAS for multiple lists"},
+        {"flags": ["-X"], "takes_arg": true, "text": "HTTP method to use, e.g. -X POST"},
+        {"flags": ["-d"], "takes_arg": true, "text": "POST data, may contain FUZZ"},
+        {"flags": ["-H"], "takes_arg": true, "text": "extra header, e.g. -H 'Host: FUZZ.testsite' for virtual host fuzzing"},
+        {"flags": ["-mc"], "takes_arg": true, "text": "match only these HTTP status codes, e.g. -mc 200,301"},
+        {"flags": ["-fc"], "takes_arg": true, "text": "filter out these HTTP status codes"},
+        {"flags": ["-fs"], "takes_arg": true, "text": "filter out responses of this size"},
+        {"flags": ["-ms"], "takes_arg": true, "text": "match responses of this size"},
+        {"flags": ["-fw"], "takes_arg": true, "text": "filter out responses with this many words"},
+        {"flags": ["-fl"], "takes_arg": true, "text": "filter out responses with this many lines"},
+        {"flags": ["-fr"], "takes_arg": true, "text": "filter out responses matching this regex"},
+        {"flags": ["-t"], "takes_arg": true, "text": "number of concurrent threads"},
+        {"flags": ["-rate"], "takes_arg": true, "text": "maximum requests per second"},
+        {"flags": ["-o"], "takes_arg": true, "text": "output file"},
+        {"flags": ["-of"], "takes_arg": true, "text": "output format: json, ejson, html, md, csv, ecsv"},
+        {"flags": ["-ac"], "takes_arg": false, "text": "auto-calibrate filtering against the server's wildcard responses"},
+        {"flags": ["-recursion"], "takes_arg": false, "text": "scan directories found recursively"},
+        {"flags": ["-recursion-depth"], "takes_arg": true, "text": "maximum recursion depth"},
+        {"flags": ["-e"], "takes_arg": true, "text": "extensions to append to each word, e.g. -e .php,.txt"},
+        {"flags": ["-timeout"], "takes_arg": true, "text": "HTTP request timeout in seconds"}
+      ],
+      "examples": [
+        {"title": "enumerate directories and files of a web server", "cmd": "ffuf -u http://testsite/FUZZ -w /usr/share/wordlists/dirb/common.txt"},
+        {"title": "enumerate files with extensions, auto-filtering junk responses", "cmd": "ffuf -u http://testsite/FUZZ -w /usr/share/wordlists/dirb/common.txt -e .php,.txt -ac"},
+        {"title": "fuzz virtual hosts on a server", "cmd": "ffuf -u http://10.0.0.5 -H 'Host: FUZZ.testsite' -w /usr/share/wordlists/subdomains.txt -fs 1234", "notes": "find the wildcard response size first, then filter it with -fs"},
+        {"title": "fuzz a POST parameter", "cmd": "ffuf -u http://testsite/login -X POST -d 'user=admin&pass=FUZZ' -w passwords.txt -fc 401"},
+        {"title": "brute force subdomains over DNS-style host fuzzing with rate limit", "cmd": "ffuf -u http://testsite -H 'Host: FUZZ.testsite' -w subs.txt -rate 100 -ac"}
+      ],
+      "inputs": "a URL with the FUZZ keyword, a wordlist; stdin input with -w -",
+      "outputs": "matching responses on stdout; structured output with -o/-of",
+      "dependencies": [],
+      "errors": [
+        {"error": "every word matches (all results shown)", "solution": "the server returns a wildcard response; use -ac to auto-calibrate or measure the junk size and filter it with -fs"},
+        {"error": "errors connecting to the target", "solution": "verify the host is reachable; lower -rate or -t for fragile servers"}
+      ],
+      "related": ["gobuster", "feroxbuster"],
+      "refs": ["https://github.com/ffuf/ffuf"]
+    },
+    {
+      "name": "feroxbuster", "binary": "feroxbuster", "category": "web", "prior": 0.5,
+      "description": "Recursive content discovery tool written in Rust. Like gobuster/ffuf for directories and files, with recursion, auto-filtering and pause/resume built in.",
+      "packages": {"debian": "feroxbuster", "arch": "feroxbuster"},
+      "args": [
+        {"flags": ["-u", "--url"], "takes_arg": true, "text": "target URL"},
+        {"flags": ["-w", "--wordlist"], "takes_arg": true, "text": "wordlist file"},
+        {"flags": ["-t", "--threads"], "takes_arg": true, "text": "number of concurrent threads"},
+        {"flags": ["-d", "--depth"], "takes_arg": true, "text": "maximum recursion depth"},
+        {"flags": ["-x", "--extensions"], "takes_arg": true, "text": "file extensions to append, e.g. -x php txt"},
+        {"flags": ["-s", "--status-codes"], "takes_arg": true, "text": "status codes to report"},
+        {"flags": ["-C", "--filter-status"], "takes_arg": true, "text": "status codes to filter out"},
+        {"flags": ["-S", "--filter-size"], "takes_arg": true, "text": "response sizes to filter out"},
+        {"flags": ["-o", "--output"], "takes_arg": true, "text": "output file"},
+        {"flags": ["-k", "--insecure"], "takes_arg": false, "text": "skip TLS certificate verification"},
+        {"flags": ["-n", "--no-recursion"], "takes_arg": false, "text": "do not scan recursively"},
+        {"flags": ["-q", "--quiet"], "takes_arg": false, "text": "quiet output"},
+        {"flags": ["--rate-limit"], "takes_arg": true, "text": "maximum requests per second"},
+        {"flags": ["-H", "--headers"], "takes_arg": true, "text": "extra headers"},
+        {"flags": ["--resume"], "takes_arg": true, "text": "resume a scan from its state file"}
+      ],
+      "examples": [
+        {"title": "recursively enumerate a web server's content", "cmd": "feroxbuster -u http://testsite -w /usr/share/wordlists/dirb/common.txt"},
+        {"title": "enumerate with file extensions and output to a file", "cmd": "feroxbuster -u http://testsite -x php txt -o found.txt"}
+      ],
+      "inputs": "URL plus wordlist (defaults to a seclists path on Kali when -w is omitted in packaged versions)",
+      "outputs": "live results table on stdout; file with -o; state file for --resume",
+      "dependencies": [],
+      "errors": [
+        {"error": "scan floods the terminal with wildcard responses", "solution": "feroxbuster auto-filters most wildcards; remaining noise can be removed with -S or -C"}
+      ],
+      "related": ["gobuster", "ffuf"],
+      "refs": ["https://github.com/epi052/feroxbuster"]
+    },
+    {
+      "name": "nikto", "binary": "nikto", "category": "web", "prior": 0.7,
+      "description": "Web server scanner. Checks web servers for dangerous files, outdated server software, misconfigurations and thousands of known issues.",
+      "packages": {"debian": "nikto", "arch": "nikto", "fedora": "nikto"},
+      "args": [
+        {"flags": ["-h", "-host"], "takes_arg": true, "text": "target host or URL"},
+        {"flags": ["-p", "-port"], "takes_arg": true, "text": "port to test, default 80"},
+        {"flags": ["-ssl"], "takes_arg": false, "text": "force SSL/TLS on the connection"},
+        {"flags": ["-Tuning"], "takes_arg": true, "text": "scan tuning, digits selecting test types, e.g. -Tuning 123"},
+        {"flags": ["-o", "-output"], "takes_arg": true, "text": "output file"},
+        {"flags": ["-Format"], "takes_arg": true, "text": "output format: csv, htm, txt, xml"},
+        {"flags": ["-id"], "takes_arg": true, "text": "host authentication as id:password"},
+        {"flags": ["-Plugins"], "takes_arg": true, "text": "comma-separated plugins to run"},
+        {"flags": ["-maxtime"], "takes_arg": true, "text": "maximum seconds per host, e.g. -maxtime 300"},
+        {"flags": ["-nolookup"], "takes_arg": false, "text": "do not resolve names"},
+        {"flags": ["-update"], "takes_arg": false, "text": "update the plugin database (requires internet)"}
+      ],
+      "examples": [
+        {"title": "scan a web server for known issues", "cmd": "nikto -h http://testsite"},
+        {"title": "scan an HTTPS server and save a text report", "cmd": "nikto -h https://testsite -ssl -o nikto.txt -Format txt"}
+      ],
+      "inputs": "hosts with -h; several scans can be chained",
+      "outputs": "findings on stdout; reports with -o/-Format",
+      "dependencies": ["perl"],
+      "errors": [
+        {"error": "no web server found or host not responding", "solution": "check the host and port; add -ssl for HTTPS servers on nonstandard ports"}
+      ],
+      "related": ["sqlmap", "zaproxy", "whatweb"],
+      "refs": ["https://github.com/sullo/nikto"]
+    },
+    {
+      "name": "whatweb", "binary": "whatweb", "category": "web", "prior": 0.5,
+      "description": "Web technology identifier. Fingerprints websites: server software, frameworks, programming languages, analytics, JavaScript libraries and more.",
+      "packages": {"debian": "whatweb", "arch": "whatweb"},
+      "args": [
+        {"flags": ["-a", "--aggression"], "takes_arg": true, "text": "aggression level 1 (stealthy) to 4 (heavy)"},
+        {"flags": ["-v", "--verbose"], "takes_arg": false, "text": "verbose output including plugin names"},
+        {"flags": ["-i", "--input-file"], "takes_arg": true, "text": "file of targets"},
+        {"flags": ["--log-json"], "takes_arg": true, "text": "write JSON output to a file"},
+        {"flags": ["--log-xml"], "takes_arg": true, "text": "write XML output to a file"},
+        {"flags": ["-U", "--user-agent"], "takes_arg": true, "text": "custom User-Agent string"},
+        {"flags": ["--follow-redirect"], "takes_arg": true, "text": "redirect behaviour: never, http-only, meta-only, same-site, always"},
+        {"flags": ["--no-errors"], "takes_arg": false, "text": "suppress error messages"}
+      ],
+      "examples": [
+        {"title": "identify what technologies a website uses", "cmd": "whatweb https://example.com"},
+        {"title": "fingerprint many hosts verbosely", "cmd": "whatweb -i hosts.txt -v"}
+      ],
+      "inputs": "URLs as positional arguments or in a file with -i",
+      "outputs": "one line per target listing detected technologies; JSON/XML with the log options",
+      "dependencies": ["ruby"],
+      "errors": [],
+      "related": ["httpx", "nikto", "wappalyzer"],
+      "refs": ["https://github.com/urbanadventurer/WhatWeb"]
+    },
+    {
+      "name": "Burp Suite", "binary": "burpsuite", "category": "web", "prior": 0.6,
+      "description": "Interactive web application security testing platform. Intercepts, inspects and modifies HTTP traffic; includes a scanner, repeater, intruder and many extensions. Primarily a GUI tool.",
+      "packages": {"debian": "burpsuite"},
+      "args": [
+        {"flags": ["--project-file"], "takes_arg": true, "text": "open or create a project file"},
+        {"flags": ["--user-config-file"], "takes_arg": true, "text": "load user options from a JSON file"},
+        {"flags": ["--disable-extensions"], "takes_arg": false, "text": "start with extensions disabled"},
+        {"flags": ["--use-defaults"], "takes_arg": false, "text": "start with default settings"}
+      ],
+      "examples": [
+        {"title": "start Burp Suite", "cmd": "burpsuite", "notes": "GUI application; set the browser proxy to 127.0.0.1:8080 to intercept traffic"},
+        {"title": "open an existing project", "cmd": "burpsuite --project-file engagement.burp"}
+      ],
+      "inputs": "HTTP traffic via its proxy listener on 127.0.0.1:8080 by default",
+      "outputs": "GUI; project files store all traffic and findings",
+      "dependencies": ["java"],
+      "errors": [
+        {"error": "browser shows certificate warnings through the proxy", "solution": "install Burp's CA certificate from http://burp/cert into the browser"}
+      ],
+      "related": ["zaproxy", "sqlmap"],
+      "refs": ["https://portswigger.net/burp/documentation"]
+    },
+    {
+      "name": "OWASP ZAP", "binary": "zaproxy", "category": "web", "prior": 0.6,
+      "description": "Free web application security scanner and proxy. Intercepts traffic, scans for vulnerabilities, spiders applications; GUI, daemon and automation-friendly baseline modes.",
+      "packages": {"debian": "zaproxy"},
+      "args": [
+        {"flags": ["-cmd"], "takes_arg": false, "text": "run headless from the command line"},
+        {"flags": ["-daemon"], "takes_arg": false, "text": "start as a background daemon with the API enabled"},
+        {"flags": ["-port"], "takes_arg": true, "text": "proxy port to listen on"},
+        {"flags": ["-host"], "takes_arg": true, "text": "proxy host address to bind"},
+        {"flags": ["-config"], "takes_arg": true, "text": "override a configuration key, e.g. -config api.key=secret"},
+        {"flags": ["-dir"], "takes_arg": true, "text": "use this directory for data instead of the default"}
+      ],
+      "examples": [
+        {"title": "start ZAP as a GUI", "cmd": "zaproxy"},
+        {"title": "run a quick baseline scan headless", "cmd": "zap-baseline.py -t http://testsite", "notes": "zap-baseline.py ships with ZAP and automates spider plus passive scan"}
+      ],
+      "inputs": "HTTP traffic via its proxy; target URLs for scans",
+      "outputs": "GUI; reports generated from the interface or automation scripts",
+      "dependencies": ["java"],
+      "errors": [],
+      "related": ["burpsuite", "nikto"],
+      "refs": ["https://www.zaproxy.org/docs/"]
+    }
+  ]
+}

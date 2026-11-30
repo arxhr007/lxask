@@ -17,6 +17,8 @@ use crate::validate::Catalog;
 pub enum Adapter {
     Restrict,
     Precision,
+    /// SecAsk's adapter: applies to `lxask sec` questions only, never routed to here.
+    Security,
 }
 
 /// Whether `question` is one for the restriction adapter: it rules out a program (a word

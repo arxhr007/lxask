@@ -204,3 +204,33 @@ The full list and every setting: [configuration.md](configuration.md).
   about itself.
 - **One core for the program and the measurements.** Training and evaluation call
   the same Rust code through `lxask._core`.
+
+## SecAsk: the cybersecurity assistant
+
+`lxask sec` is a second assistant in the same program, kept deliberately separate: its own
+documentation base, its own index, its own adapter, and questions that never touch the
+Linux-command data of lxask itself.
+
+- **The catalogue** (`secask/tools/*.json`) is curated, embedded into the binary at compile
+  time, and validated by the `lxask-sec` crate's tests. Flags and descriptions come from
+  the tools' own documentation only; there is no generation step that could invent options.
+- **The index** (`secask.sqlite` next to `docs.sqlite`) is built on first use from that
+  catalogue, in exactly the schema of the docs index: `docs`/`pages` FTS5 tables, the
+  embeddings table, the validation catalogue tables. Because the schemas match, retrieval,
+  validation, constraint checking, explanation and rendering are the same lxask-core code,
+  pointed at the other file — the two indexes never mix.
+- **The flow** is lxask's flow (`rust/crates/lxask/src/sec.rs` mirrors `main.rs`'s): split,
+  retrieve, answer with the security adapter (`security.gguf`) when it is installed and the
+  base model otherwise, repair, validate, retry, explain, warn. The security adapter is
+  never routed to: `lxask sec` always uses it, plain `lxask` never does.
+- **Environment awareness**: `/etc/os-release` and the PATH are read at answer time.
+  Retrieved documentation of tools the machine lacks is marked not-installed with the
+  install command for the distribution, so generation can prefer what is present, and the
+  printed answer says when a command needs a tool that is missing.
+- **Safety** follows lxask: nothing is executed. Tools in intrusive categories (scanning,
+  password attacks, exploitation, wireless) add an authorization note to the answer.
+- The server does not answer sec questions; `lxask sec` answers in-process. `--bad` feedback
+  is shared with lxask through the same `last.json` mechanism.
+
+`lxask-sec` (the crate) is pure data and detection — catalogue parsing, the index builder,
+distribution/tool detection — with no model dependency, so it is testable on its own.

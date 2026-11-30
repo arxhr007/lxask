@@ -3,6 +3,7 @@
 
 mod config;
 mod feedback;
+mod sec;
 mod server;
 mod shell;
 mod update;
@@ -214,6 +215,10 @@ fn main() -> ExitCode {
     if argv.first().map(String::as_str) == Some("--explain") {
         // Everything after --explain is the command, its options included.
         return explain_command(&argv[1..].join(" "));
+    }
+    if argv.first().map(String::as_str) == Some("sec") {
+        // SecAsk: the cybersecurity assistant, with its own catalogue, index and adapter.
+        return sec::run(&argv[1..]);
     }
     if argv.first().map(String::as_str) == Some("--shell-init") {
         return match argv.get(1).and_then(|shell| shell::init(shell)) {
@@ -570,7 +575,7 @@ impl Loaded {
         let started = std::time::Instant::now();
         let model_path = model.to_path_buf();
         let loading = std::thread::spawn(move || {
-            let weights = lxask_llm::preload(&model_path, restrict.as_deref(), precision.as_deref());
+            let weights = lxask_llm::preload(&model_path, restrict.as_deref(), precision.as_deref(), None);
             timing("model weights", started);
             weights
         });

@@ -1,0 +1,188 @@
+{
+  "category": "forensics",
+  "tools": [
+    {
+      "name": "Volatility 3", "binary": "vol", "category": "forensics", "prior": 0.8,
+      "description": "Memory forensics framework. Analyzes raw memory dumps of Windows, Linux and macOS systems: running processes, network connections, injected code, credentials and persistence mechanisms, via plugins.",
+      "packages": {"debian": "volatility3", "arch": "volatility3"},
+      "args": [
+        {"flags": ["-f"], "takes_arg": true, "text": "memory dump file to analyze"},
+        {"flags": ["-o"], "takes_arg": true, "text": "output directory for dumped artifacts"},
+        {"flags": ["-r"], "takes_arg": true, "text": "output renderer: csv, json, pretty"},
+        {"flags": ["-q"], "takes_arg": false, "text": "quiet output"},
+        {"flags": ["-p"], "takes_arg": true, "text": "extra plugin directories"},
+        {"flags": ["-c"], "takes_arg": true, "text": "configuration file"},
+        {"flags": ["--single-location"], "takes_arg": true, "text": "use this file/URL as the memory source directly"}
+      ],
+      "examples": [
+        {"title": "list running processes of a Windows memory dump", "cmd": "vol -f memory.raw windows.pslist"},
+        {"title": "list processes of a Linux memory dump", "cmd": "vol -f memory.raw linux.pslist", "notes": "Linux analysis needs a matching symbol table (ISF) generated with dwarf2json"},
+        {"title": "find hidden or unlinked processes (rootkit sign)", "cmd": "vol -f memory.raw linux.psxview"},
+        {"title": "list bash history kept in memory", "cmd": "vol -f memory.raw linux.bash"},
+        {"title": "find network connections in a Linux dump", "cmd": "vol -f memory.raw linux.sockstat"},
+        {"title": "look for persistence-relevant artifacts on Windows", "cmd": "vol -f memory.raw windows.registry.printkey --key 'Software\\Microsoft\\Windows\\CurrentVersion\\Run'"},
+        {"title": "dump a suspicious process memory for analysis", "cmd": "vol -f memory.raw -o dumped/ linux.proc --pid 1234 --dump"}
+      ],
+      "inputs": "raw memory images with -f; plugins as positional argument (linux.*, windows.*, mac.*)",
+      "outputs": "plugin tables on stdout; extracted files in -o directory",
+      "dependencies": ["python3", "symbol tables for the target OS (Linux/mac need generated ISF files)"],
+      "errors": [
+        {"error": "no valid symbols / symbol table not found for linux", "solution": "Linux/mac dumps need symbols built from the exact kernel with dwarf2json, placed in volatility3/symbols/linux"},
+        {"error": "volatility2-style commands fail (pslist without OS prefix)", "solution": "volatility 3 plugins are namespaced: use linux.pslist or windows.pslist, not bare pslist"}
+      ],
+      "related": ["plaso", "sleuthkit", "yara"],
+      "refs": ["https://volatility3.readthedocs.io/"]
+    },
+    {
+      "name": "The Sleuth Kit", "binary": "fls", "category": "forensics", "prior": 0.7,
+      "description": "Filesystem forensic analysis toolkit. A family of tools (fls, icat, ils, istat, mmls, fsstat, tsk_recover) that inspect disk images and filesystems, recover deleted files and timelines.",
+      "packages": {"debian": "sleuthkit", "arch": "sleuthkit", "fedora": "sleuthkit"},
+      "args": [
+        {"flags": ["-r"], "takes_arg": false, "text": "(fls) recurse into directories"},
+        {"flags": ["-o", "-f"], "takes_arg": true, "text": "(most tools) byte offset of the filesystem in the image / filesystem type"},
+        {"flags": ["-i"], "takes_arg": true, "text": "image format, usually raw"},
+        {"flags": ["-m"], "takes_arg": true, "text": "(fls -m) prefix for mactime timeline output"},
+        {"flags": ["-s"], "takes_arg": true, "text": "seconds skew for timestamps"}
+      ],
+      "examples": [
+        {"title": "list partitions of a disk image", "cmd": "mmls disk.img"},
+        {"title": "list files in a filesystem inside an image", "cmd": "fls -o 2048 disk.img", "notes": "the -o offset comes from the mmls start sector"},
+        {"title": "list files including deleted ones, recursively", "cmd": "fls -rd -o 2048 disk.img"},
+        {"title": "recover a file by its inode", "cmd": "icat -o 2048 disk.img 128 > recovered.bin"},
+        {"title": "build a filesystem timeline for plaso-style analysis", "cmd": "fls -m / -r -o 2048 disk.img > bodyfile.txt"},
+        {"title": "recover all files including deleted ones", "cmd": "tsk_recover -e disk.img recovered/"}
+      ],
+      "inputs": "raw disk/partition images; partition offsets from mmls",
+      "outputs": "file/inode listings, extracted file content on stdout",
+      "dependencies": [],
+      "errors": [
+        {"error": "invalid magic value or filesystem not detected", "solution": "the -o offset is wrong; get the correct sector offset from mmls and multiply appropriately"}
+      ],
+      "related": ["autopsy", "plaso", "foremost"],
+      "refs": ["https://www.sleuthkit.org/sleuthkit/docs.php"]
+    },
+    {
+      "name": "Autopsy", "binary": "autopsy", "category": "forensics", "prior": 0.5,
+      "description": "GUI digital forensics platform built on The Sleuth Kit. Case management, filesystem browsing, keyword search, timeline analysis and reporting for disk images.",
+      "packages": {"debian": "autopsy"},
+      "args": [],
+      "examples": [
+        {"title": "start Autopsy", "cmd": "autopsy", "notes": "GUI application; create a case and add the disk image as a data source"}
+      ],
+      "inputs": "disk images added as data sources to cases",
+      "outputs": "GUI analysis and HTML reports",
+      "dependencies": ["java", "sleuthkit"],
+      "errors": [],
+      "related": ["sleuthkit", "plaso"],
+      "refs": ["https://www.autopsy.com/"]
+    },
+    {
+      "name": "foremost", "binary": "foremost", "category": "forensics", "prior": 0.6,
+      "description": "File carver. Recovers files from disk images or raw data by matching headers/footers of known file types, independent of the filesystem.",
+      "packages": {"debian": "foremost", "arch": "foremost", "fedora": "foremost"},
+      "args": [
+        {"flags": ["-t"], "takes_arg": true, "text": "file types to carve, e.g. -t jpg,pdf,zip or -t all"},
+        {"flags": ["-i"], "takes_arg": true, "text": "input image file"},
+        {"flags": ["-o"], "takes_arg": true, "text": "output directory"},
+        {"flags": ["-q"], "takes_arg": false, "text": "quick mode, only match at sector boundaries"},
+        {"flags": ["-v"], "takes_arg": false, "text": "verbose output"},
+        {"flags": ["-c"], "takes_arg": true, "text": "configuration file defining custom types"},
+        {"flags": ["-T"], "takes_arg": false, "text": "timestamp the output directory"},
+        {"flags": ["-a"], "takes_arg": false, "text": "write all headers, ignore errors"}
+      ],
+      "examples": [
+        {"title": "carve images and documents out of a disk image", "cmd": "foremost -t jpg,png,pdf -i disk.img -o carved/"},
+        {"title": "carve all known file types", "cmd": "foremost -t all -i memory_or_disk.img -o carved/"},
+        {"title": "carve a memory capture for artifacts", "cmd": "foremost -t zip,pdf,exe -i memory.raw -o carved_mem/"}
+      ],
+      "inputs": "image files with -i; output organized by file type",
+      "outputs": "recovered files under <output>/<type>/ plus an audit.txt summary",
+      "dependencies": [],
+      "errors": [
+        {"error": "thousands of false-positive files carved", "solution": "narrow with -t to the types you need and use -q for aligned filesystem data"}
+      ],
+      "related": ["scalpel", "binwalk", "exiftool"],
+      "refs": ["https://foremost.sourceforge.net/"]
+    },
+    {
+      "name": "scalpel", "binary": "scalpel", "category": "forensics", "prior": 0.4,
+      "description": "Fast file carver. Header/footer-based carving like foremost but multi-threaded; file types are configured in /etc/scalpel/scalpel.conf before use.",
+      "packages": {"debian": "scalpel", "arch": "scalpel"},
+      "args": [
+        {"flags": ["-c"], "takes_arg": true, "text": "configuration file with file-type definitions"},
+        {"flags": ["-o"], "takes_arg": true, "text": "output directory"},
+        {"flags": ["-b"], "takes_arg": false, "text": "carve even if no footer is found"},
+        {"flags": ["-q"], "takes_arg": false, "text": "quick mode"},
+        {"flags": ["-v"], "takes_arg": false, "text": "verbose output"},
+        {"flags": ["-O"], "takes_arg": false, "text": "do not organize output by file type"}
+      ],
+      "examples": [
+        {"title": "carve files with the default config", "cmd": "scalpel -c /etc/scalpel/scalpel.conf disk.img -o carved/", "notes": "uncomment the file types you want in scalpel.conf first"}
+      ],
+      "inputs": "image files as positional arguments",
+      "outputs": "carved files in the output directory plus audit.txt",
+      "dependencies": [],
+      "errors": [
+        {"error": "nothing carved at all", "solution": "file types in scalpel.conf are commented out by default; enable the ones needed"}
+      ],
+      "related": ["foremost", "binwalk"],
+      "refs": ["https://github.com/sleuthkit/scalpel"]
+    },
+    {
+      "name": "ExifTool", "binary": "exiftool", "category": "forensics", "prior": 0.8,
+      "description": "Metadata reader and writer. Extracts EXIF, XMP, IPTC and hundreds of other metadata types from images, documents, videos and executables; key for OSINT and file provenance analysis.",
+      "packages": {"debian": "libimage-exiftool-perl", "arch": "perl-image-exiftool", "fedora": "perl-Image-ExifTool"},
+      "args": [
+        {"flags": ["-r"], "takes_arg": false, "text": "recurse into directories"},
+        {"flags": ["-j"], "takes_arg": false, "text": "output JSON"},
+        {"flags": ["-csv"], "takes_arg": false, "text": "output CSV"},
+        {"flags": ["-a"], "takes_arg": false, "text": "allow duplicate tags in output"},
+        {"flags": ["-u"], "takes_arg": false, "text": "extract unknown tags too"},
+        {"flags": ["-s"], "takes_arg": false, "text": "short output, tag names only"},
+        {"flags": ["-G"], "takes_arg": false, "text": "show the group each tag belongs to"},
+        {"flags": ["-gps:all"], "takes_arg": false, "text": "extract only GPS-related tags"},
+        {"flags": ["-all="], "takes_arg": false, "text": "delete all metadata when writing (use on copies)"},
+        {"flags": ["-o"], "takes_arg": true, "text": "write output files to this directory"}
+      ],
+      "examples": [
+        {"title": "read all metadata of a photo", "cmd": "exiftool photo.jpg"},
+        {"title": "extract GPS coordinates of photos", "cmd": "exiftool -gps:all -c '%.6f' photo.jpg"},
+        {"title": "scan a directory of files into JSON for analysis", "cmd": "exiftool -j -r /evidence/files/ > metadata.json"},
+        {"title": "check a document's author and editing history", "cmd": "exiftool report.docx"}
+      ],
+      "inputs": "files or directories as positional arguments",
+      "outputs": "tag: value lines per file; JSON/CSV with -j/-csv",
+      "dependencies": ["perl"],
+      "errors": [],
+      "related": ["foremost", "plaso"],
+      "refs": ["https://exiftool.org/exiftool_pod.html"]
+    },
+    {
+      "name": "Plaso", "binary": "log2timeline.py", "category": "forensics", "prior": 0.5,
+      "description": "Super timeline creation tool. Extracts timestamped events from disk images (filesystem, browser history, logs, registry, many more) into a unified timeline for investigation.",
+      "packages": {"debian": "plaso", "arch": "plaso"},
+      "args": [
+        {"flags": ["--storage-file"], "takes_arg": true, "text": "output plaso storage file"},
+        {"flags": ["-o"], "takes_arg": true, "text": "sector offset of the volume to process"},
+        {"flags": ["--parsers"], "takes_arg": true, "text": "comma-separated parsers to use instead of all"},
+        {"flags": ["-f"], "takes_arg": true, "text": "file filter: only parse matching files"},
+        {"flags": ["--vss-stores"], "takes_arg": true, "text": "include these volume shadow copies"},
+        {"flags": ["--workers"], "takes_arg": true, "text": "number of worker processes"},
+        {"flags": ["-z"], "takes_arg": true, "text": "timezone for output"}
+      ],
+      "examples": [
+        {"title": "create a super timeline of a disk image", "cmd": "log2timeline.py timeline.plaso disk.img", "notes": "can take hours on large images; filter output later with psort.py"},
+        {"title": "export the timeline to CSV filtered by date", "cmd": "psort.py -o l2tcsv -w timeline.csv timeline.plaso --date '2024-01-01' --end_date '2024-12-31'"},
+        {"title": "parse only browser artifacts", "cmd": "log2timeline.py --parsers 'chrome,firefox' browsers.plaso disk.img"}
+      ],
+      "inputs": "disk images or mounted evidence directories",
+      "outputs": ".plaso storage files, queried/exported with psort.py",
+      "dependencies": ["python3"],
+      "errors": [
+        {"error": "plaso run is extremely slow", "solution": "normal for full images; restrict with --parsers or -f file filters to what the investigation needs"}
+      ],
+      "related": ["sleuthkit", "volatility3", "autopsy"],
+      "refs": ["https://plaso.readthedocs.io/"]
+    }
+  ]
+}

@@ -1,0 +1,200 @@
+{
+  "category": "support",
+  "tools": [
+    {
+      "name": "file", "binary": "file", "category": "support", "prior": 0.9,
+      "description": "Identifies file types by examining magic bytes and structure rather than extension. First step of any unknown-binary or unknown-artifact analysis.",
+      "packages": {"debian": "file", "arch": "file", "fedora": "file"},
+      "args": [
+        {"flags": ["-b"], "takes_arg": false, "text": "brief output, no filename prefix"},
+        {"flags": ["-i"], "takes_arg": false, "text": "output MIME type instead of the human description"},
+        {"flags": ["-L"], "takes_arg": false, "text": "follow symlinks"},
+        {"flags": ["-z"], "takes_arg": false, "text": "look inside compressed files"},
+        {"flags": ["-f"], "takes_arg": true, "text": "read file names from this file, one per line"}
+      ],
+      "examples": [
+        {"title": "identify what kind of file something is", "cmd": "file suspicious.elf"},
+        {"title": "get machine-readable type output", "cmd": "file -i suspicious.elf"}
+      ],
+      "inputs": "files as positional arguments",
+      "outputs": "one line per file describing its type",
+      "dependencies": [],
+      "errors": [],
+      "related": ["die", "readelf", "binwalk"],
+      "refs": ["https://man7.org/linux/man-pages/man1/file.1.html"]
+    },
+    {
+      "name": "strings", "binary": "strings", "category": "support", "prior": 0.8,
+      "description": "Extracts printable character sequences from binary files. Reveals embedded URLs, paths, commands, error messages and other analyst-useful text.",
+      "packages": {"debian": "binutils", "arch": "binutils", "fedora": "binutils"},
+      "args": [
+        {"flags": ["-a"], "takes_arg": false, "text": "scan the whole file, not only initialized data sections"},
+        {"flags": ["-n"], "takes_arg": true, "text": "minimum string length, e.g. -n 4"},
+        {"flags": ["-e"], "takes_arg": true, "text": "encoding: s ascii, l 16-bit littleendian (utf16 windows strings)"},
+        {"flags": ["-o"], "takes_arg": false, "text": "print the file offset of each string"},
+        {"flags": ["-t"], "takes_arg": true, "text": "offset base: d decimal, x hex, o octal"}
+      ],
+      "examples": [
+        {"title": "extract readable strings from a binary", "cmd": "strings -a suspicious.elf | head -50"},
+        {"title": "extract strings with their offsets", "cmd": "strings -a -t x suspicious.elf"},
+        {"title": "extract UTF-16 strings (common in Windows malware)", "cmd": "strings -a -e l malware.exe"},
+        {"title": "hunt for URLs and IPs in a binary", "cmd": "strings -a malware.exe | grep -E 'https?://'"}
+      ],
+      "inputs": "files as positional arguments",
+      "outputs": "one string per line on stdout",
+      "dependencies": [],
+      "errors": [],
+      "related": ["readelf", "objdump", "rabin2"],
+      "refs": ["https://man7.org/linux/man-pages/man1/strings.1.html"]
+    },
+    {
+      "name": "readelf", "binary": "readelf", "category": "support", "prior": 0.7,
+      "description": "Examines ELF binaries: headers, sections, symbols, program segments, dynamic dependencies and security-relevant flags, without executing anything.",
+      "packages": {"debian": "binutils", "arch": "binutils", "fedora": "binutils"},
+      "args": [
+        {"flags": ["-a", "--all"], "takes_arg": false, "text": "show everything: headers, sections, symbols, segments"},
+        {"flags": ["-h", "--file-header"], "takes_arg": false, "text": "show the ELF header (type, arch, entry point)"},
+        {"flags": ["-S", "--sections"], "takes_arg": false, "text": "show section headers"},
+        {"flags": ["-l", "--program-headers"], "takes_arg": false, "text": "show program headers / segments"},
+        {"flags": ["-s", "--symbols"], "takes_arg": false, "text": "show the symbol table"},
+        {"flags": ["-d", "--dynamic"], "takes_arg": false, "text": "show the dynamic section (linked libraries)"},
+        {"flags": ["-p", "--string-dump"], "takes_arg": true, "text": "dump strings of a section, e.g. -p .comment"},
+        {"flags": ["-W"], "takes_arg": false, "text": "wide output, do not truncate lines"}
+      ],
+      "examples": [
+        {"title": "examine everything about an ELF binary", "cmd": "readelf -a suspicious.elf | less"},
+        {"title": "check what libraries a binary needs", "cmd": "readelf -d suspicious.elf | grep NEEDED"},
+        {"title": "see the entry point and architecture", "cmd": "readelf -h suspicious.elf"}
+      ],
+      "inputs": "ELF files as positional arguments",
+      "outputs": "structured header/section/symbol information",
+      "dependencies": [],
+      "errors": [],
+      "related": ["objdump", "nm", "strings", "checksec"],
+      "refs": ["https://man7.org/linux/man-pages/man1/readelf.1.html"]
+    },
+    {
+      "name": "objdump", "binary": "objdump", "category": "support", "prior": 0.7,
+      "description": "Disassembler and binary object inspector. Shows disassembly, headers, sections and symbols of object files and executables.",
+      "packages": {"debian": "binutils", "arch": "binutils", "fedora": "binutils"},
+      "args": [
+        {"flags": ["-d", "--disassemble"], "takes_arg": false, "text": "disassemble executable sections"},
+        {"flags": ["-D"], "takes_arg": false, "text": "disassemble all sections including data"},
+        {"flags": ["-M"], "takes_arg": true, "text": "disassembly options, e.g. -M intel for Intel syntax"},
+        {"flags": ["-f"], "takes_arg": false, "text": "show file header summary"},
+        {"flags": ["-x"], "takes_arg": false, "text": "show all headers"},
+        {"flags": ["-s"], "takes_arg": false, "text": "show full contents of sections as hex"},
+        {"flags": ["-t"], "takes_arg": false, "text": "show the symbol table"},
+        {"flags": ["-T"], "takes_arg": false, "text": "show the dynamic symbol table (imported functions)"},
+        {"flags": ["-j"], "takes_arg": true, "text": "only this section, e.g. -j .text"}
+      ],
+      "examples": [
+        {"title": "disassemble a binary in Intel syntax", "cmd": "objdump -d -M intel suspicious.elf | less"},
+        {"title": "list imported (dynamic) functions", "cmd": "objdump -T suspicious.elf", "notes": "imports like system, strcpy or network calls are quick malware triage signals"},
+        {"title": "dump a specific section", "cmd": "objdump -s -j .rodata suspicious.elf"}
+      ],
+      "inputs": "object files and executables as positional arguments",
+      "outputs": "disassembly and structure listings on stdout",
+      "dependencies": [],
+      "errors": [],
+      "related": ["readelf", "nm", "radare2"],
+      "refs": ["https://man7.org/linux/man-pages/man1/objdump.1.html"]
+    },
+    {
+      "name": "nm", "binary": "nm", "category": "support", "prior": 0.5,
+      "description": "Lists symbols of object files and executables. Quick check whether a binary is stripped and what functions it defines or imports.",
+      "packages": {"debian": "binutils", "arch": "binutils", "fedora": "binutils"},
+      "args": [
+        {"flags": ["-D", "--dynamic"], "takes_arg": false, "text": "show dynamic symbols (imports/exports) instead of the full table"},
+        {"flags": ["-C", "--demangle"], "takes_arg": false, "text": "demangle C++ and Rust symbol names"},
+        {"flags": ["-u"], "takes_arg": false, "text": "show only undefined (imported) symbols"},
+        {"flags": ["-g"], "takes_arg": false, "text": "show only external symbols"}
+      ],
+      "examples": [
+        {"title": "list symbols of a binary", "cmd": "nm -C suspicious.elf | head"},
+        {"title": "list only imported functions", "cmd": "nm -D suspicious.elf | grep ' U '"},
+        {"title": "check whether a binary is stripped", "cmd": "nm suspicious.elf", "notes": "'no symbols' means stripped; use -D for dynamic imports which survive stripping"}
+      ],
+      "inputs": "object files and executables",
+      "outputs": "symbol addresses, types and names",
+      "dependencies": [],
+      "errors": [
+        {"error": "no symbols", "solution": "the binary is stripped; nm -D still shows dynamic imports, or use readelf -s / objdump -T"}
+      ],
+      "related": ["readelf", "objdump"],
+      "refs": ["https://man7.org/linux/man-pages/man1/nm.1.html"]
+    },
+    {
+      "name": "strace", "binary": "strace", "category": "support", "prior": 0.6,
+      "description": "System call tracer. Records every system call a program makes: files opened, network connections, memory mappings, process creation. Dynamic analysis staple.",
+      "packages": {"debian": "strace", "arch": "strace", "fedora": "strace"},
+      "args": [
+        {"flags": ["-o"], "takes_arg": true, "text": "write output to this file"},
+        {"flags": ["-f"], "takes_arg": false, "text": "follow child processes"},
+        {"flags": ["-p"], "takes_arg": true, "text": "attach to this process id"},
+        {"flags": ["-e"], "takes_arg": true, "text": "filter events, e.g. -e trace=network or -e trace=open,openat"},
+        {"flags": ["-s"], "takes_arg": true, "text": "maximum string length to print"},
+        {"flags": ["-t"], "takes_arg": false, "text": "prefix lines with timestamps"},
+        {"flags": ["-c"], "takes_arg": false, "text": "print a summary count of syscalls instead of the trace"}
+      ],
+      "examples": [
+        {"title": "trace what a program does at syscall level", "cmd": "strace -o trace.txt -f ./program", "notes": "malware analysis note: run untrusted binaries only inside a sandbox VM"},
+        {"title": "trace only file and network activity", "cmd": "strace -f -e trace=network,openat -o net_file.txt ./program"},
+        {"title": "watch a running process", "cmd": "sudo strace -p 1234"}
+      ],
+      "inputs": "a command line or a pid",
+      "outputs": "syscall trace lines; file with -o",
+      "dependencies": [],
+      "errors": [
+        {"error": "ptrace permission errors attaching", "solution": "use sudo; yama ptrace_scope restricts tracing other users' or non-child processes"}
+      ],
+      "related": ["ltrace", "gdb"],
+      "refs": ["https://man7.org/linux/man-pages/man1/strace.1.html"]
+    },
+    {
+      "name": "ltrace", "binary": "ltrace", "category": "support", "prior": 0.4,
+      "description": "Library call tracer. Records calls a program makes into shared libraries (strcmp, malloc, crypto functions), complementing strace's syscall view.",
+      "packages": {"debian": "ltrace", "arch": "ltrace", "fedora": "ltrace"},
+      "args": [
+        {"flags": ["-o"], "takes_arg": true, "text": "write output to this file"},
+        {"flags": ["-f"], "takes_arg": false, "text": "follow child processes"},
+        {"flags": ["-p"], "takes_arg": true, "text": "attach to this process id"},
+        {"flags": ["-e"], "takes_arg": true, "text": "filter which library functions to trace"},
+        {"flags": ["-s"], "takes_arg": true, "text": "maximum string length to print"},
+        {"flags": ["-c"], "takes_arg": false, "text": "summary count instead of the trace"}
+      ],
+      "examples": [
+        {"title": "trace library calls of a program", "cmd": "ltrace -o ltrace.txt ./program", "notes": "interesting for license-check bypass analysis and crypto misuse; untrusted binaries only in a sandbox"}
+      ],
+      "inputs": "a command line or a pid",
+      "outputs": "library call trace lines",
+      "dependencies": [],
+      "errors": [],
+      "related": ["strace", "gdb"],
+      "refs": ["https://man7.org/linux/man-pages/man1/ltrace.1.html"]
+    },
+    {
+      "name": "xxd", "binary": "xxd", "category": "support", "prior": 0.5,
+      "description": "Hex dump tool. Shows files as hex+ASCII and can convert hex dumps back to binary; used to inspect headers, embedded data and patch binaries.",
+      "packages": {"debian": "xxd", "arch": "xxd", "fedora": "vim-common"},
+      "args": [
+        {"flags": ["-r"], "takes_arg": false, "text": "reverse: convert a hex dump back to binary"},
+        {"flags": ["-l"], "takes_arg": true, "text": "only this many bytes"},
+        {"flags": ["-s"], "takes_arg": true, "text": "start at this byte offset"},
+        {"flags": ["-c"], "takes_arg": true, "text": "bytes per line"},
+        {"flags": ["-g"], "takes_arg": true, "text": "group bytes in chunks of this size"},
+        {"flags": ["-p"], "takes_arg": false, "text": "plain hex without offsets or ASCII"}
+      ],
+      "examples": [
+        {"title": "inspect the first bytes of a file", "cmd": "xxd suspicious.bin | head -20"},
+        {"title": "look at bytes at a specific offset", "cmd": "xxd -s 0x1000 -l 256 suspicious.bin"}
+      ],
+      "inputs": "files as positional arguments or stdin",
+      "outputs": "hex dump on stdout",
+      "dependencies": [],
+      "errors": [],
+      "related": ["file", "strings", "binwalk"],
+      "refs": ["https://man7.org/linux/man-pages/man1/xxd.1.html"]
+    }
+  ]
+}

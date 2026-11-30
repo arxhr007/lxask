@@ -1,0 +1,15 @@
+[package]
+name = "lxask-sec"
+description = "SecAsk's cybersecurity tool catalogue, offline index builder and environment detection"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+lxask-core.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+half.workspace = true

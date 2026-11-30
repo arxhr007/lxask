@@ -1,0 +1,109 @@
+{
+  "category": "wireless",
+  "tools": [
+    {
+      "name": "aircrack-ng", "binary": "aircrack-ng", "category": "wireless", "prior": 0.7,
+      "description": "WiFi security auditing suite. The family includes airmon-ng (monitor mode), airodump-ng (capture), aireplay-ng (injection), and aircrack-ng itself, which cracks WEP and WPA/WPA2 keys from captures.",
+      "packages": {"debian": "aircrack-ng", "arch": "aircrack-ng", "fedora": "aircrack-ng"},
+      "args": [
+        {"flags": ["-w"], "takes_arg": true, "text": "wordlist for WPA/WPA2 cracking"},
+        {"flags": ["-b"], "takes_arg": true, "text": "BSSID (access point MAC) to crack"},
+        {"flags": ["-e"], "takes_arg": true, "text": "ESSID (network name) to crack"},
+        {"flags": ["-l"], "takes_arg": true, "text": "write the recovered key to this file"},
+        {"flags": ["-a"], "takes_arg": true, "text": "attack type: 1 WEP, 2 WPA/WPA2"},
+        {"flags": ["-q"], "takes_arg": false, "text": "quiet output"}
+      ],
+      "examples": [
+        {"title": "put a wireless card into monitor mode", "cmd": "sudo airmon-ng start wlan0", "notes": "creates wlan0mon on most systems; authorized testing only"},
+        {"title": "capture traffic of nearby networks", "cmd": "sudo airodump-ng wlan0mon"},
+        {"title": "capture a specific network's handshake", "cmd": "sudo airodump-ng -c 6 --bssid AA:BB:CC:DD:EE:FF -w handshake wlan0mon"},
+        {"title": "crack a captured WPA handshake", "cmd": "aircrack-ng -w /usr/share/wordlists/rockyou.txt handshake-01.cap"},
+        {"title": "crack a converted handshake with hashcat instead", "cmd": "hashcat -m 22000 capture.hc22000 /usr/share/wordlists/rockyou.txt", "notes": "convert with hcxpcapngtool or aircrack-ng -j"}
+      ],
+      "inputs": "capture files (.cap/.pcap) for cracking; monitor-mode interfaces for capture tools",
+      "outputs": "recovered keys on stdout; capture files from airodump-ng",
+      "dependencies": ["wireless adapter supporting monitor mode"],
+      "errors": [
+        {"error": "no networks visible in airodump-ng", "solution": "the adapter may not support monitor mode; check with airmon-ng or try a different adapter"},
+        {"error": "no handshake captured", "solution": "a client must connect/reconnect while capturing; a deauthentication (aireplay-ng) forces it on networks you are authorized to test"}
+      ],
+      "related": ["wifite", "kismet", "bettercap", "hashcat"],
+      "refs": ["https://www.aircrack-ng.org/doku.php?id=documentation"]
+    },
+    {
+      "name": "Kismet", "binary": "kismet", "category": "wireless", "prior": 0.5,
+      "description": "Wireless network detector and intrusion detection system. Passively discovers networks, clients and devices across WiFi and other radio protocols, with a web UI.",
+      "packages": {"debian": "kismet", "arch": "kismet"},
+      "args": [
+        {"flags": ["-c"], "takes_arg": true, "text": "capture source, e.g. -c wlan1"},
+        {"flags": ["-C"], "takes_arg": true, "text": "capture sources from a config file"},
+        {"flags": ["-t"], "takes_arg": true, "text": "log title/name prefix"},
+        {"flags": ["-p"], "takes_arg": true, "text": "port for the web UI"},
+        {"flags": ["--no-ncurses"], "takes_arg": false, "text": "do not start the terminal UI"}
+      ],
+      "examples": [
+        {"title": "start kismet on a monitor-capable interface", "cmd": "sudo kismet -c wlan1", "notes": "open http://localhost:2501 in a browser for the full UI"}
+      ],
+      "inputs": "wireless interfaces in monitor mode",
+      "outputs": "web UI; kismetdb logs of devices and packets",
+      "dependencies": ["wireless adapter supporting monitor mode"],
+      "errors": [],
+      "related": ["aircrack-ng", "bettercap"],
+      "refs": ["https://www.kismetwireless.net/docs/"]
+    },
+    {
+      "name": "bettercap", "binary": "bettercap", "category": "wireless", "prior": 0.6,
+      "description": "Network attack and monitoring framework. Man-in-the-middle, WiFi scanning/handshake capture, BLE and HID recon, credential sniffing — interactive session-based CLI for authorized network auditing.",
+      "packages": {"debian": "bettercap", "arch": "bettercap"},
+      "args": [
+        {"flags": ["-iface"], "takes_arg": true, "text": "network interface to use"},
+        {"flags": ["-eval"], "takes_arg": true, "text": "run these commands at startup, e.g. -eval 'net.probe on'"},
+        {"flags": ["-caplet"], "takes_arg": true, "text": "load this caplet (automation script)"},
+        {"flags": ["-no-colors"], "takes_arg": false, "text": "disable colored output"},
+        {"flags": ["-debug"], "takes_arg": false, "text": "debug logging"}
+      ],
+      "examples": [
+        {"title": "scan wifi networks and clients", "cmd": "sudo bettercap -iface wlan0 -eval 'wifi.recon on'", "notes": "authorized testing only; wifi.deauth and handshake capture are in the wifi module"},
+        {"title": "discover hosts on the local network", "cmd": "sudo bettercap -iface eth0 -eval 'net.probe on; sleep 10; net.show; quit'"},
+        {"title": "capture WPA handshakes of a channel", "cmd": "sudo bettercap -iface wlan0mon -eval 'wifi.recon.channel 6; wifi.recon on'"}
+      ],
+      "inputs": "interfaces plus interactive module commands or -eval/-caplet automation",
+      "outputs": "live events and tables; captured data in the working directory",
+      "dependencies": ["libpcap"],
+      "errors": [
+        {"error": "wifi.recon fails with interface errors", "solution": "the interface must support monitor mode; put it in monitor mode first (e.g. airmon-ng)"}
+      ],
+      "related": ["aircrack-ng", "kismet", "wireshark"],
+      "refs": ["https://www.bettercap.org/"]
+    },
+    {
+      "name": "wifite", "binary": "wifite", "category": "wireless", "prior": 0.5,
+      "description": "Automated wireless attack tool for authorized auditing. Wraps aircrack-ng and related tools to capture handshakes, run WPS attacks and crack WPA keys with minimal interaction.",
+      "packages": {"debian": "wifite", "arch": "wifite2"},
+      "args": [
+        {"flags": ["-i"], "takes_arg": true, "text": "wireless interface to use"},
+        {"flags": ["-c"], "takes_arg": true, "text": "channel to scan"},
+        {"flags": ["-e"], "takes_arg": true, "text": "target network by ESSID name"},
+        {"flags": ["-b"], "takes_arg": true, "text": "target network by BSSID"},
+        {"flags": ["--wps"], "takes_arg": false, "text": "only run WPS attacks"},
+        {"flags": ["--no-wps"], "takes_arg": false, "text": "skip WPS attacks"},
+        {"flags": ["--wpa"], "takes_arg": false, "text": "only attack WPA networks"},
+        {"flags": ["--dict"], "takes_arg": true, "text": "wordlist for cracking"},
+        {"flags": ["--kill"], "takes_arg": false, "text": "kill interfering processes at startup"},
+        {"flags": ["--crack"], "takes_arg": false, "text": "only crack previously captured handshakes"}
+      ],
+      "examples": [
+        {"title": "audit nearby WPA networks automatically", "cmd": "sudo wifite --wpa --kill", "notes": "authorized testing only; select targets from its scan list"},
+        {"title": "target one network by name", "cmd": "sudo wifite -e 'MyHomeWiFi' --dict /usr/share/wordlists/rockyou.txt"}
+      ],
+      "inputs": "interfaces; interactive target selection or -e/-b",
+      "outputs": "captured handshakes and cracked keys in its results directory",
+      "dependencies": ["aircrack-ng suite", "wireless adapter supporting monitor mode"],
+      "errors": [
+        {"error": "no wireless interfaces found", "solution": "an adapter with monitor mode support must be present; many built-in laptop cards do not support injection"}
+      ],
+      "related": ["aircrack-ng", "bettercap"],
+      "refs": ["https://github.com/kimocoder/wifite2"]
+    }
+  ]
+}

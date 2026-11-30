@@ -106,6 +106,29 @@ Explains every part of a command, handles several steps in one request, keeps re
 like "without lsof", asks back when a request is vague, and flags what it can't confirm.
 Real answers, mistakes included: [docs/examples.md](docs/examples.md).
 
+## SecAsk: cybersecurity questions
+
+`lxask sec` is an offline assistant for security tooling — scanning, web testing, password
+auditing, reverse engineering, forensics, network analysis, wireless, OSINT. It answers
+from its own curated documentation of the usual Kali/Parrot tools, detects which of them
+your machine actually has, explains flags, and never runs anything:
+
+```console
+$ lxask sec "scan this network for open ports and identify running services"
+nmap -sV -sC -oN scan.txt 192.168.1.0/24
+  nmap — network exploration and port scanner
+  -sV — probe open ports to determine service and version info
+  -sC — run the default set of safe scripts
+  -oN — write normal output to a file
+note: only run this against systems you own or are authorized to test
+
+$ lxask sec --list-tools --category forensics
+$ lxask sec --explain "nmap -sS -sV"
+$ lxask sec --tool hashcat
+```
+
+See [secask/README.md](secask/README.md) for how it works and how the catalogue is written.
+
 ## How good is it
 
 On questions it was never trained on, lxask picks the right tool for **96-99%** of
