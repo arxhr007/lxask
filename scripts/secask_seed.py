@@ -25,7 +25,7 @@ TOOLS = Path(__file__).resolve().parent.parent / "secask" / "tools"
 def load():
     tools, workflows = [], []
     for file in sorted(TOOLS.glob("*.json")):
-        data = json.loads(file.read_text())
+        data = json.loads(file.read_text(encoding="utf-8"))
         tools.extend(data.get("tools", []))
         workflows.extend(data.get("workflows", []))
     return tools, workflows
