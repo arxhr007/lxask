@@ -79,7 +79,7 @@ pub struct Workflow {
     pub notes: Option<String>,
 }
 
-#[derive(Serialize, Debug)]
+#[derive(Serialize, Debug, Clone)]
 pub struct Catalogue {
     pub tools: Vec<Tool>,
     pub workflows: Vec<Workflow>,

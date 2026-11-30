@@ -562,10 +562,12 @@ fn ask_server(question: &str, args: &Args) -> Server {
 }
 
 /// The model, the retriever and the catalogue, whichever the index and the flags allow.
+/// `sec` is the server's lazily-built SecAsk side: empty until a sec question arrives.
 struct Loaded {
     llm: RefCell<Llm>,
     retriever: Option<Retriever>,
     catalog: Option<Catalog>,
+    sec: sec::SecServer,
 }
 
 impl Loaded {
@@ -605,7 +607,7 @@ impl Loaded {
         let weights = loading.join().map_err(|_| "loading the model failed")??;
         let llm = Llm::with_model(weights, 2048, threads)?;
         timing(&format!("context ({} threads)", threads.unwrap_or_else(lxask_llm::default_threads)), started);
-        Ok(Loaded { llm: RefCell::new(llm), retriever, catalog })
+        Ok(Loaded { llm: RefCell::new(llm), retriever, catalog, sec: sec::SecServer::new() })
     }
 
     fn answer(&mut self, question: &str, rag: bool, retry: bool, verify: bool) -> Result<Vec<Step>, Error> {
@@ -705,7 +707,11 @@ impl Loaded {
 
     /// One question answered, as printed: the same here and in the server. An
     /// "explain" request (lxask --explain through a server) is described from the index.
+    /// A "sec" request is SecAsk's, answered from the same model (sec.rs).
     fn respond(&mut self, message: &Value, model: &Path) -> Value {
+        if message.get("type").and_then(Value::as_str) == Some("sec") {
+            return self.sec.respond(&self.llm, message, model);
+        }
         if message.get("type").and_then(Value::as_str) == Some("explain") {
             let command = message.get("command").and_then(Value::as_str).unwrap_or("");
             if command.trim().is_empty() {

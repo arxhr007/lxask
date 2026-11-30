@@ -20,6 +20,7 @@ use lxask_sec::db;
 
 use crate::config;
 use crate::feedback;
+use crate::server;
 use crate::staging::replace_file;
 
 const USAGE: &str = "usage: lxask sec [-h] [--explain COMMAND ...] [--tool TOOL] [--list-tools] [--category CATEGORY] [--installed] [--missing] \
@@ -484,44 +485,35 @@ fn explain_command(command: &str) -> ExitCode {
     ExitCode::SUCCESS
 }
 
-/// The model, encoder, retriever and catalogue for sec questions.
-struct SecLoaded {
-    llm: RefCell<Llm>,
+/// Everything a sec question needs but the model: the index's retrieval and validation
+/// catalogue, the tool catalogue for notes, and what this machine has. Kept apart from
+/// the model so a running server can share one model between lxask and sec questions.
+struct SecState {
     retriever: Option<Retriever>,
     catalog: Option<Catalog>,
     environment: Environment,
+    catalogue: Catalogue,
 }
 
-impl SecLoaded {
-    fn load(index: &Path, model: &Path, threads: Option<i32>) -> Result<SecLoaded, Error> {
-        let security = config::security_adapter_path();
-        let precision = config::precision_adapter_path();
-        let model_path = model.to_path_buf();
-        let started = std::time::Instant::now();
-        let loading = std::thread::spawn(move || lxask_llm::preload(&model_path, None, precision.as_deref(), security.as_deref()));
+impl SecState {
+    fn load(index: &Path, catalogue: Catalogue) -> Result<SecState, Error> {
         let catalog = load_catalog(index);
         if catalog.is_none() {
             eprintln!("lxask sec: the index has no catalogue; commands are not checked or explained");
         }
         let embed_path = config::embed_model_path();
         let embed: Option<Embed> = if embed_path.exists() {
-            let mut embedder = Embedder::load(&embed_path, threads)?;
+            let mut embedder = Embedder::load(&embed_path, None)?;
             Some(Box::new(move |texts: &[String]| embedder.embed(texts)))
         } else {
             None
         };
         let retriever = Some(Retriever::new(index, embed, true)?);
-        let environment = catalogue().map(detect::detect).unwrap_or_default();
-        let weights = loading.join().map_err(|_| "loading the model failed")??;
-        let llm = Llm::with_model(weights, 2048, threads)?;
-        if lxask_core::setting("TIMING").is_some() {
-            eprintln!("lxask sec: loaded after {:.2} s", started.elapsed().as_secs_f64());
-        }
-        Ok(SecLoaded { llm: RefCell::new(llm), retriever, catalog, environment })
+        let environment = detect::detect(&catalogue);
+        Ok(SecState { retriever, catalog, environment, catalogue })
     }
 
-    fn answer(&mut self, question: &str, rag: bool, retry: bool) -> Result<Vec<Step>, Error> {
-        let llm = &self.llm;
+    fn answer(&mut self, llm: &RefCell<Llm>, question: &str, rag: bool, retry: bool) -> Result<Vec<Step>, Error> {
         llm.borrow_mut().specialize(lxask_core::route::Adapter::Security)?;
         let mut chat = |m: &[Message]| {
             let mut b = llm.borrow_mut();
@@ -559,6 +551,109 @@ impl SecLoaded {
     }
 }
 
+/// The CLI's own copy: the model plus the sec state.
+struct SecLoaded {
+    llm: RefCell<Llm>,
+    state: SecState,
+}
+
+impl SecLoaded {
+    fn load(index: &Path, model: &Path, threads: Option<i32>) -> Result<SecLoaded, Error> {
+        let security = config::security_adapter_path();
+        let precision = config::precision_adapter_path();
+        let model_path = model.to_path_buf();
+        let started = std::time::Instant::now();
+        let loading = std::thread::spawn(move || lxask_llm::preload(&model_path, None, precision.as_deref(), security.as_deref()));
+        let Some(catalogue) = catalogue().cloned() else {
+            return Err("the security tool knowledge is not installed — it is an optional download: lxask sec --install".into());
+        };
+        let state = SecState::load(index, catalogue)?;
+        let weights = loading.join().map_err(|_| "loading the model failed")??;
+        let llm = Llm::with_model(weights, 2048, threads)?;
+        if lxask_core::setting("TIMING").is_some() {
+            eprintln!("lxask sec: loaded after {:.2} s", started.elapsed().as_secs_f64());
+        }
+        Ok(SecLoaded { llm: RefCell::new(llm), state })
+    }
+
+    fn answer(&mut self, question: &str, rag: bool, retry: bool) -> Result<Vec<Step>, Error> {
+        self.state.answer(&self.llm, question, rag, retry)
+    }
+}
+
+/// The server's sec side: the state is built on the first sec question and rebuilt
+/// whenever the pack file changes, so installing the pack does not need a restart.
+/// The pack is parsed here, not through the catalogue() cache — that cache is per
+/// process and a server outlives the install that fills it.
+pub struct SecServer {
+    state: Option<SecState>,
+    pack_stamp: Option<std::time::SystemTime>,
+}
+
+impl SecServer {
+    pub fn new() -> SecServer {
+        SecServer { state: None, pack_stamp: None }
+    }
+
+    /// The {stdout, stderr, code} reply to a "sec" request, using the model the server
+    /// already holds.
+    pub fn respond(&mut self, llm: &RefCell<Llm>, message: &serde_json::Value, model: &Path) -> serde_json::Value {
+        use serde_json::json;
+        let stamp = std::fs::metadata(config::sec_pack_path()).and_then(|meta| meta.modified()).ok();
+        if self.state.is_none() || stamp != self.pack_stamp {
+            match self.build() {
+                Ok((state, built)) => {
+                    self.state = Some(state);
+                    self.pack_stamp = stamp;
+                    if built {
+                        eprintln!("lxask: built the security documentation index for a sec question");
+                    }
+                }
+                Err(error) => {
+                    self.state = None;
+                    self.pack_stamp = None;
+                    return json!({"stdout": "", "stderr": format!("lxask sec: {error}"), "code": 1});
+                }
+            }
+        }
+        let Some(state) = self.state.as_mut() else {
+            return json!({"stdout": "", "stderr": "lxask sec: the security index is unavailable", "code": 1});
+        };
+        let flag = |key: &str| message.get(key).and_then(serde_json::Value::as_bool).unwrap_or(true);
+        let question = message.get("question").and_then(serde_json::Value::as_str).unwrap_or("");
+        let steps = match state.answer(llm, question, flag("rag"), flag("retry")) {
+            Ok(steps) => steps,
+            Err(error) => return json!({"stdout": "", "stderr": format!("lxask sec: {error}"), "code": 1}),
+        };
+        let command_only = message.get("command_only").and_then(serde_json::Value::as_bool).unwrap_or(false);
+        let (stdout, stderr) = render_answer(&steps, question, state, command_only, flag("explain"));
+        // A question from another machine is remembered there from the steps it gets
+        // back; a local one is remembered here (feedback.rs).
+        if message.get("network").and_then(serde_json::Value::as_bool) != Some(true) {
+            feedback::remember(question, &steps, model, None);
+        }
+        let asked: Vec<serde_json::Value> = steps.iter().map(|s| json!({"task": s.task, "command": s.command})).collect();
+        json!({"stdout": stdout, "stderr": stderr, "code": 0, "steps": asked, "model": feedback::file_name(model)})
+    }
+
+    /// Parse the pack fresh and make sure its index exists, then load the state;
+    /// true when the index had to be built for this question.
+    fn build(&self) -> Result<(SecState, bool), Error> {
+        let pack = config::sec_pack_path();
+        if !pack.exists() {
+            return Err("the security tool knowledge is not installed — it is an optional download: lxask sec --install".into());
+        }
+        let catalogue = Catalogue::load_pack_file(&pack)
+            .map_err(|error| Error::from(format!("the security catalogue at {} is broken ({error}) — reinstall it: lxask sec --install", pack.display())))?;
+        let index = config::sec_index_path();
+        let built = db::needs_build(&index, catalogue.hash());
+        if built {
+            build_index(&index, &catalogue)?;
+        }
+        Ok((SecState::load(&index, catalogue)?, built))
+    }
+}
+
 /// Tell the model which tools this machine has: an environment note first, and a
 /// not-installed mark on examples of tools that are missing.
 fn annotate(docs: &mut Vec<Doc>, environment: &Environment) {
@@ -591,7 +686,90 @@ fn intrusive(tool: &Tool) -> bool {
     lxask_sec::catalogue::Catalogue::intrusive_categories().contains(&tool.category.as_str())
 }
 
-/// The sec answer path: load, answer, annotate, render.
+/// The install and authorization notes an answer carries, for the catalogue tools it uses.
+fn answer_notes(steps: &[Step], state: &SecState) -> Vec<String> {
+    let mut notes = Vec::new();
+    for step in steps {
+        for tool in tools_in(&step.command, &state.catalogue) {
+            if !state.environment.is_installed(&tool.binary) {
+                if let Some(hint) = state.environment.install_hint(tool) {
+                    notes.push(format!("{} is not installed here — install it with: {hint}", tool.binary));
+                }
+            }
+            if intrusive(tool) {
+                notes.push("only run this against systems you own or are authorized to test".to_string());
+            }
+        }
+    }
+    notes.dedup();
+    notes
+}
+
+/// (stdout, stderr) as the CLI would print them: with command_only the command line is
+/// stdout and every note goes to stderr; otherwise the rendered answer carries them.
+fn render_answer(steps: &[Step], question: &str, state: &SecState, command_only: bool, explain: bool) -> (String, String) {
+    let notes = answer_notes(steps, state);
+    if command_only {
+        let (line, command_notes) = answer::render_command_line(steps, question);
+        let mut stderr = command_notes;
+        for note in &notes {
+            if !stderr.is_empty() {
+                stderr.push('\n');
+            }
+            stderr.push_str(&format!("note: {note}"));
+        }
+        (line, stderr)
+    } else {
+        let mut out = answer::render(steps, explain, Some(question));
+        for note in &notes {
+            out.push_str(&format!("\nnote: {note}"));
+        }
+        (out, String::new())
+    }
+}
+
+/// Why no server answered, or the reply printed and done.
+enum ServerAsk {
+    Answered(ExitCode),
+    Missing,
+    Stale,
+    Broken(String),
+}
+
+/// The running server's answer to the sec question, printed as a local one would be.
+/// A server answer is an answer even when it is an error reply — the same error would
+/// come out of the local path, so there is nothing to fall back for.
+fn ask_server(question: &str, args: &SecArgs) -> ServerAsk {
+    use serde_json::{json, Value};
+    let message = json!({
+        "type": "sec", "question": question, "rag": !args.no_rag, "retry": !args.no_retry,
+        "explain": !args.no_explain, "command_only": args.command_only,
+    });
+    let reply = match server::request(message, None, server::ANSWER_TIMEOUT) {
+        Ok(reply) => reply,
+        Err(server::Failure::NoServer) => return ServerAsk::Missing,
+        Err(server::Failure::Broken(reason)) => return ServerAsk::Broken(reason),
+    };
+    if let Some(stale) = reply.get("stale") {
+        eprintln!(
+            "lxask sec: the running server is lxask {}, this is {}; answering here (restart it: lxask --stop; lxask --serve)",
+            stale.as_str().unwrap_or("?"),
+            server::VERSION
+        );
+        return ServerAsk::Stale;
+    }
+    let text = |key: &str| reply.get(key).and_then(Value::as_str).unwrap_or("").to_string();
+    if !text("stderr").is_empty() {
+        eprintln!("{}", text("stderr"));
+    }
+    if !text("stdout").is_empty() {
+        println!("{}", text("stdout"));
+    }
+    ServerAsk::Answered(ExitCode::from(reply.get("code").and_then(Value::as_u64).unwrap_or(0) as u8))
+}
+
+/// The sec answer path: a running server answers from the model it already holds;
+/// without one, load everything here. `--threads` asks for a local answer, like lxask.
 fn ask(args: &SecArgs) -> ExitCode {
     let question = args.question.join(" ");
     if question.trim().is_empty() {
@@ -600,6 +778,20 @@ fn ask(args: &SecArgs) -> ExitCode {
     if let Some(asked) = lxask_core::clarify::clarification(&question) {
         println!("{asked}");
         return ExitCode::from(3);
+    }
+    if args.threads.is_none() {
+        let mut found = ask_server(&question, args);
+        if matches!(found, ServerAsk::Missing) && config::serve_auto() {
+            eprintln!("lxask sec: starting up; loading the model makes the first answer slower");
+            if server::start_and_wait(server::START_TIMEOUT) {
+                found = ask_server(&question, args);
+            }
+        }
+        match found {
+            ServerAsk::Answered(code) => return code,
+            ServerAsk::Stale | ServerAsk::Missing => {}
+            ServerAsk::Broken(reason) => eprintln!("lxask sec: the running server did not answer ({reason}); answering here"),
+        }
     }
     let index = match ensure_index() {
         Ok(index) => index,
@@ -629,41 +821,11 @@ fn ask(args: &SecArgs) -> ExitCode {
     };
     feedback::remember(&question, &steps, &model, None);
 
-    let mut notes = Vec::new();
-    for step in &steps {
-        for tool in tools_in(&step.command, catalogue().expect("ask always has the catalogue")) {
-            if !loaded.environment.is_installed(&tool.binary) {
-                if let Some(hint) = loaded.environment.install_hint(tool) {
-                    notes.push(format!("{} is not installed here — install it with: {hint}", tool.binary));
-                }
-            }
-            if intrusive(tool) {
-                notes.push("only run this against systems you own or are authorized to test".to_string());
-            }
-        }
+    let (stdout, stderr) = render_answer(&steps, &question, &loaded.state, args.command_only, !args.no_explain);
+    if !stderr.is_empty() {
+        eprintln!("{stderr}");
     }
-    notes.dedup();
-
-    if args.command_only {
-        let (line, command_notes) = answer::render_command_line(&steps, &question);
-        if !command_notes.is_empty() {
-            eprintln!("{command_notes}");
-        }
-        for note in &notes {
-            eprintln!("note: {note}");
-        }
-        println!("{line}");
-    } else {
-        let rendered = answer::render(&steps, !args.no_explain, Some(&question));
-        if notes.is_empty() {
-            println!("{rendered}");
-        } else {
-            println!("{rendered}");
-            for note in &notes {
-                println!("note: {note}");
-            }
-        }
-    }
+    println!("{stdout}");
     ExitCode::SUCCESS
 }
 
