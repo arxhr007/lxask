@@ -52,8 +52,7 @@ options:
   --no-retry         keep the first answer even when the checks object to it (faster)
   --threads THREADS  CPU threads (default: half the logical cores)
 
-Answers use the security adapter security.gguf when it is installed, and the base model
-otherwise. Commands are checked against the installed documentation; what cannot be
+Commands are checked against the installed security documentation; what cannot be
 confirmed is said so. Test only systems you own or are authorized to test.";
 
 struct SecArgs {
@@ -496,9 +495,6 @@ struct SecLoaded {
 impl SecLoaded {
     fn load(index: &Path, model: &Path, threads: Option<i32>) -> Result<SecLoaded, Error> {
         let security = config::security_adapter_path();
-        if security.is_none() && lxask_core::setting("SECURITY").as_deref() != Some("off") {
-            eprintln!("lxask sec: no security adapter installed, answering with the base model");
-        }
         let model_path = model.to_path_buf();
         let started = std::time::Instant::now();
         let loading = std::thread::spawn(move || lxask_llm::preload(&model_path, None, None, security.as_deref()));
