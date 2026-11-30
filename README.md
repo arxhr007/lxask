@@ -140,7 +140,7 @@ $ lxask sec --explain "nmap -sS -sV"
 $ lxask sec --tool hashcat
 ```
 
-See [secask/README.md](secask/README.md) for how it works and how the catalogue is written.
+The full list: [docs/secask-tools.md](docs/secask-tools.md). See [secask/README.md](secask/README.md) for how it works and how the catalogue is written.
 
 ## How good is it
 
