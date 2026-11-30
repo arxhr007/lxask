@@ -768,6 +768,253 @@
       "refs": [
         "https://ssdeep-project.github.io/ssdeep/"
       ]
+    },
+    {
+      "name": "chainsaw",
+      "binary": "chainsaw",
+      "category": "forensics",
+      "prior": 0.6,
+      "description": "Fast Windows event log (EVTX) hunter: searches .evtx files with sigma rules and built-in detection logic for forensic artefacts.",
+      "packages": {
+        "debian": "chainsaw"
+      },
+      "args": [
+        {
+          "flags": [
+            "hunt"
+          ],
+          "takes_arg": false,
+          "text": "verb: hunt through EVTX files"
+        },
+        {
+          "flags": [
+            "-s"
+          ],
+          "takes_arg": true,
+          "text": "sigma rules directory"
+        },
+        {
+          "flags": [
+            "--mapping"
+          ],
+          "takes_arg": true,
+          "text": "mapping yaml file"
+        },
+        {
+          "flags": [
+            "-o"
+          ],
+          "takes_arg": true,
+          "text": "output path"
+        }
+      ],
+      "examples": [
+        {
+          "title": "hunt a directory of event logs with sigma",
+          "cmd": "chainsaw hunt /mnt/evtx -s sigma/rules --mapping mappings/sigma-event-logs-all.yml"
+        }
+      ],
+      "inputs": "a directory of .evtx files",
+      "outputs": "matching events with rule names and timestamps",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "plaso-log2timeline",
+        "exiftool"
+      ],
+      "refs": [
+        "https://github.com/WithSecureLabs/chainsaw"
+      ]
+    },
+    {
+      "name": "olevba",
+      "binary": "olevba",
+      "category": "forensics",
+      "prior": 0.6,
+      "description": "oletools' macro analyzer: extracts VBA macros from Office documents and flags suspicious keywords — auto-execution, shell, download, obfuscation.",
+      "packages": {
+        "debian": "oletools"
+      },
+      "args": [],
+      "examples": [
+        {
+          "title": "analyze a suspicious document",
+          "cmd": "olevba invoice.docm"
+        }
+      ],
+      "inputs": "Office documents with macros",
+      "outputs": "extracted VBA code and a table of suspicious findings",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "exiftool",
+        "yara"
+      ],
+      "refs": [
+        "https://github.com/decalage2/oletools"
+      ]
+    },
+    {
+      "name": "testdisk",
+      "binary": "testdisk",
+      "category": "forensics",
+      "prior": 0.5,
+      "description": "Interactive partition recovery: rebuilds lost partition tables, undeletes files on FAT/NTFS/ext filesystems and repairs boot sectors.",
+      "packages": {
+        "debian": "testdisk"
+      },
+      "args": [],
+      "examples": [
+        {
+          "title": "recover partitions on an image",
+          "cmd": "sudo testdisk evidence.dd"
+        }
+      ],
+      "inputs": "a disk or image file",
+      "outputs": "interactive recovery menus",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "photorec",
+        "dc3dd"
+      ],
+      "refs": [
+        "https://www.cgsecurity.org/wiki/TestDisk"
+      ]
+    },
+    {
+      "name": "photorec",
+      "binary": "photorec",
+      "category": "forensics",
+      "prior": 0.5,
+      "description": "Interactive file carving companion to testdisk: recovers files by signature even from reformatted or corrupted filesystems.",
+      "packages": {
+        "debian": "testdisk"
+      },
+      "args": [],
+      "examples": [
+        {
+          "title": "carve files out of an image",
+          "cmd": "sudo photorec evidence.dd"
+        }
+      ],
+      "inputs": "a disk, partition or image file",
+      "outputs": "recovered files in recup_dir directories",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "foremost",
+        "testdisk"
+      ],
+      "refs": [
+        "https://www.cgsecurity.org/wiki/PhotoRec"
+      ]
+    },
+    {
+      "name": "dc3dd",
+      "binary": "dc3dd",
+      "category": "forensics",
+      "prior": 0.5,
+      "description": "Forensic dd replacement from DoD Cyber Crime Center: images disks with on-the-fly hashing, split outputs and verification logging.",
+      "packages": {
+        "debian": "dc3dd"
+      },
+      "args": [],
+      "examples": [
+        {
+          "title": "image a disk with a sha256 hash log",
+          "cmd": "sudo dc3dd if=/dev/sda of=evidence.img hash=sha256 log=imaging.log"
+        },
+        {
+          "title": "split the output for storage",
+          "cmd": "sudo dc3dd if=/dev/sda ofsz=1G hash=sha256 of=evidence.001 log=imaging.log"
+        }
+      ],
+      "inputs": "dd-style key=value operands",
+      "outputs": "the image file(s) plus a hash/integrity log",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "ewfacquire"
+      ],
+      "refs": [
+        "https://sourceforge.net/projects/dc3dd/"
+      ]
+    },
+    {
+      "name": "steghide",
+      "binary": "steghide",
+      "category": "forensics",
+      "prior": 0.6,
+      "description": "Steganography in JPEG/BMP/WAV/AU: hides data with a passphrase and extracts embedded payloads — a CTF and forensics staple.",
+      "packages": {
+        "debian": "steghide"
+      },
+      "args": [
+        {
+          "flags": [
+            "embed"
+          ],
+          "takes_arg": false,
+          "text": "verb: hide a file inside a cover"
+        },
+        {
+          "flags": [
+            "extract"
+          ],
+          "takes_arg": false,
+          "text": "verb: pull a hidden file out"
+        },
+        {
+          "flags": [
+            "info"
+          ],
+          "takes_arg": false,
+          "text": "verb: show whether data is embedded"
+        },
+        {
+          "flags": [
+            "-sf"
+          ],
+          "takes_arg": true,
+          "text": "stego file"
+        },
+        {
+          "flags": [
+            "-cf"
+          ],
+          "takes_arg": true,
+          "text": "cover file"
+        },
+        {
+          "flags": [
+            "-p"
+          ],
+          "takes_arg": true,
+          "text": "passphrase"
+        }
+      ],
+      "examples": [
+        {
+          "title": "extract hidden data",
+          "cmd": "steghide extract -sf image.jpg"
+        },
+        {
+          "title": "check without extracting",
+          "cmd": "steghide info image.jpg"
+        }
+      ],
+      "inputs": "stego files and passphrases",
+      "outputs": "the embedded payload file",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "binwalk",
+        "exiftool"
+      ],
+      "refs": [
+        "http://steghide.sourceforge.net/"
+      ]
     }
   ]
 }

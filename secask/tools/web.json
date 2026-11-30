@@ -1560,6 +1560,514 @@
       "refs": [
         "https://github.com/s0md3v/Arjun"
       ]
+    },
+    {
+      "name": "dirsearch",
+      "binary": "dirsearch",
+      "category": "web",
+      "prior": 0.8,
+      "description": "Fast threaded web path brute-forcer: directories, files and backups, with extension expansion and recursive scanning.",
+      "packages": {
+        "debian": "dirsearch"
+      },
+      "args": [
+        {
+          "flags": [
+            "-u"
+          ],
+          "takes_arg": true,
+          "text": "target URL"
+        },
+        {
+          "flags": [
+            "-l"
+          ],
+          "takes_arg": true,
+          "text": "file of target URLs"
+        },
+        {
+          "flags": [
+            "-e"
+          ],
+          "takes_arg": true,
+          "text": "extensions to try, comma-separated: php,txt,bak"
+        },
+        {
+          "flags": [
+            "-w"
+          ],
+          "takes_arg": true,
+          "text": "wordlist"
+        },
+        {
+          "flags": [
+            "-t"
+          ],
+          "takes_arg": true,
+          "text": "thread count"
+        },
+        {
+          "flags": [
+            "-r"
+          ],
+          "takes_arg": false,
+          "text": "scan found directories recursively"
+        },
+        {
+          "flags": [
+            "-x"
+          ],
+          "takes_arg": true,
+          "text": "exclude these status codes"
+        },
+        {
+          "flags": [
+            "-o"
+          ],
+          "takes_arg": true,
+          "text": "output file"
+        },
+        {
+          "flags": [
+            "--format"
+          ],
+          "takes_arg": true,
+          "text": "output format: plain, json, csv, md"
+        }
+      ],
+      "examples": [
+        {
+          "title": "brute-force paths with extensions",
+          "cmd": "dirsearch -u https://target -e php,txt,bak"
+        },
+        {
+          "title": "recursive scan",
+          "cmd": "dirsearch -u https://target -r -t 30"
+        }
+      ],
+      "inputs": "a target URL",
+      "outputs": "found paths with status codes and sizes",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "gobuster",
+        "feroxbuster"
+      ],
+      "refs": [
+        "https://github.com/maurosoria/dirsearch"
+      ]
+    },
+    {
+      "name": "commix",
+      "binary": "commix",
+      "category": "web",
+      "prior": 0.7,
+      "description": "Command injection exploitation tool: detects and exploits OS command injection in parameters, cookies and headers.",
+      "packages": {
+        "debian": "commix"
+      },
+      "args": [
+        {
+          "flags": [
+            "--url"
+          ],
+          "takes_arg": true,
+          "text": "target URL with parameters"
+        },
+        {
+          "flags": [
+            "--data"
+          ],
+          "takes_arg": true,
+          "text": "POST data string"
+        },
+        {
+          "flags": [
+            "--cookie"
+          ],
+          "takes_arg": true,
+          "text": "HTTP cookie header"
+        },
+        {
+          "flags": [
+            "--level"
+          ],
+          "takes_arg": true,
+          "text": "detection level 1-3"
+        },
+        {
+          "flags": [
+            "--batch"
+          ],
+          "takes_arg": false,
+          "text": "never ask, use defaults"
+        },
+        {
+          "flags": [
+            "--technique"
+          ],
+          "takes_arg": true,
+          "text": "injection techniques to use, e.g. classic"
+        }
+      ],
+      "examples": [
+        {
+          "title": "test a GET parameter",
+          "cmd": "commix --url 'http://target/ping.php?host=127.0.0.1' --batch"
+        },
+        {
+          "title": "test POST data",
+          "cmd": "commix --url 'http://target/check' --data 'host=127.0.0.1' --batch"
+        }
+      ],
+      "inputs": "an injectable URL or POST body",
+      "outputs": "an interactive os shell when exploitation succeeds",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "sqlmap",
+        "dalfox"
+      ],
+      "refs": [
+        "https://github.com/commixproject/commix"
+      ]
+    },
+    {
+      "name": "katana",
+      "binary": "katana",
+      "category": "web",
+      "prior": 0.7,
+      "description": "ProjectDiscovery's fast crawler: spiders pages, forms and JavaScript files to map an application's attack surface and feed other tools.",
+      "packages": {
+        "debian": "katana"
+      },
+      "args": [
+        {
+          "flags": [
+            "-u"
+          ],
+          "takes_arg": true,
+          "text": "target URL"
+        },
+        {
+          "flags": [
+            "-list"
+          ],
+          "takes_arg": true,
+          "text": "file of URLs to crawl"
+        },
+        {
+          "flags": [
+            "-d"
+          ],
+          "takes_arg": true,
+          "text": "crawl depth"
+        },
+        {
+          "flags": [
+            "-jc"
+          ],
+          "takes_arg": false,
+          "text": "also crawl JavaScript files for endpoints"
+        },
+        {
+          "flags": [
+            "-c"
+          ],
+          "takes_arg": true,
+          "text": "concurrency"
+        },
+        {
+          "flags": [
+            "-o"
+          ],
+          "takes_arg": true,
+          "text": "output file"
+        },
+        {
+          "flags": [
+            "-silent"
+          ],
+          "takes_arg": false,
+          "text": "URLs only on stdout"
+        }
+      ],
+      "examples": [
+        {
+          "title": "crawl an application",
+          "cmd": "katana -u https://target -d 3 -o katana.txt"
+        },
+        {
+          "title": "crawl including JS endpoints",
+          "cmd": "katana -u https://target -jc -silent"
+        }
+      ],
+      "inputs": "a URL or list",
+      "outputs": "discovered endpoints, one per line",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "gospider",
+        "hakrawler"
+      ],
+      "refs": [
+        "https://github.com/projectdiscovery/katana"
+      ]
+    },
+    {
+      "name": "wapiti",
+      "binary": "wapiti",
+      "category": "web",
+      "prior": 0.6,
+      "description": "Black-box web vulnerability scanner: injects payloads into forms and parameters looking for XSS, SQLi, file inclusion and more.",
+      "packages": {
+        "debian": "wapiti"
+      },
+      "args": [
+        {
+          "flags": [
+            "-u"
+          ],
+          "takes_arg": true,
+          "text": "target URL"
+        },
+        {
+          "flags": [
+            "-m"
+          ],
+          "takes_arg": true,
+          "text": "modules to run, comma-separated"
+        },
+        {
+          "flags": [
+            "-f"
+          ],
+          "takes_arg": true,
+          "text": "report format: html, json, txt, xml"
+        },
+        {
+          "flags": [
+            "-o"
+          ],
+          "takes_arg": true,
+          "text": "output path"
+        },
+        {
+          "flags": [
+            "--flush-session"
+          ],
+          "takes_arg": false,
+          "text": "forget previous scan state"
+        },
+        {
+          "flags": [
+            "-v"
+          ],
+          "takes_arg": true,
+          "text": "verbosity level 0-2"
+        }
+      ],
+      "examples": [
+        {
+          "title": "full scan of a test application",
+          "cmd": "wapiti -u http://target -f html -o report.html"
+        }
+      ],
+      "inputs": "a target URL",
+      "outputs": "a report file plus findings on stdout",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "nikto",
+        "nuclei"
+      ],
+      "refs": [
+        "https://wapiti-scanner.github.io/"
+      ]
+    },
+    {
+      "name": "testssl.sh",
+      "binary": "testssl",
+      "category": "web",
+      "prior": 0.7,
+      "description": "TLS/SSL configuration tester: protocol versions, cipher suites, certificate problems and the named vulnerabilities (heartbleed, POODLE, logjam...).",
+      "packages": {
+        "debian": "testssl.sh"
+      },
+      "args": [
+        {
+          "flags": [
+            "-U"
+          ],
+          "takes_arg": false,
+          "text": "test the named vulnerabilities"
+        },
+        {
+          "flags": [
+            "-p"
+          ],
+          "takes_arg": false,
+          "text": "test protocol support"
+        },
+        {
+          "flags": [
+            "--jsonfile"
+          ],
+          "takes_arg": true,
+          "text": "write JSON output here"
+        }
+      ],
+      "examples": [
+        {
+          "title": "check everything",
+          "cmd": "testssl https://target"
+        },
+        {
+          "title": "check only the named vulnerabilities",
+          "cmd": "testssl -U target"
+        }
+      ],
+      "inputs": "host or host:port",
+      "outputs": "color-rated findings per check",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "sslyze",
+        "nmap"
+      ],
+      "refs": [
+        "https://testssl.sh/"
+      ]
+    },
+    {
+      "name": "wafw00f",
+      "binary": "wafw00f",
+      "category": "web",
+      "prior": 0.5,
+      "description": "Identifies the web application firewall protecting a site from its responses — reconnaissance before crafting payloads.",
+      "packages": {
+        "debian": "wafw00f"
+      },
+      "args": [
+        {
+          "flags": [
+            "-a"
+          ],
+          "takes_arg": false,
+          "text": "run all detection tests"
+        },
+        {
+          "flags": [
+            "-l"
+          ],
+          "takes_arg": false,
+          "text": "list the detectable WAFs"
+        },
+        {
+          "flags": [
+            "-o"
+          ],
+          "takes_arg": true,
+          "text": "output file"
+        },
+        {
+          "flags": [
+            "-i"
+          ],
+          "takes_arg": true,
+          "text": "read targets from a file"
+        }
+      ],
+      "examples": [
+        {
+          "title": "identify the WAF",
+          "cmd": "wafw00f https://target"
+        }
+      ],
+      "inputs": "one or more URLs",
+      "outputs": "the identified WAF product or 'no WAF detected'",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "whatweb"
+      ],
+      "refs": [
+        "https://github.com/EnableSecurity/wafw00f"
+      ]
+    },
+    {
+      "name": "XSStrike",
+      "binary": "xsstrike",
+      "category": "web",
+      "prior": 0.6,
+      "description": "Advanced XSS detection suite: crawls, fuzzes parameters, analyzes reflections and generates context-aware payloads.",
+      "packages": {
+        "debian": "xsstrike"
+      },
+      "args": [
+        {
+          "flags": [
+            "-u"
+          ],
+          "takes_arg": true,
+          "text": "target URL"
+        },
+        {
+          "flags": [
+            "--data"
+          ],
+          "takes_arg": true,
+          "text": "POST data"
+        },
+        {
+          "flags": [
+            "--crawl"
+          ],
+          "takes_arg": false,
+          "text": "crawl the target and test everything found"
+        },
+        {
+          "flags": [
+            "-t"
+          ],
+          "takes_arg": true,
+          "text": "thread count"
+        },
+        {
+          "flags": [
+            "--blind"
+          ],
+          "takes_arg": false,
+          "text": "inject blind XSS payloads"
+        },
+        {
+          "flags": [
+            "-f"
+          ],
+          "takes_arg": true,
+          "text": "file of payloads"
+        }
+      ],
+      "examples": [
+        {
+          "title": "test one page",
+          "cmd": "python3 xsstrike.py -u 'http://target/search?q=x'"
+        },
+        {
+          "title": "crawl and test",
+          "cmd": "xsstrike -u http://target --crawl"
+        }
+      ],
+      "inputs": "a parameterized URL",
+      "outputs": "reflection analysis and working payloads",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "dalfox"
+      ],
+      "refs": [
+        "https://github.com/s0md3v/XSStrike"
+      ]
     }
   ]
 }

@@ -674,6 +674,128 @@
       "refs": [
         "https://github.com/joswr1ght/cowpatty"
       ]
+    },
+    {
+      "name": "bully",
+      "binary": "bully",
+      "category": "wireless",
+      "prior": 0.5,
+      "description": "Alternative WPS PIN brute-forcer: faster and more tolerant of bad drivers than reaver in some setups.",
+      "packages": {
+        "debian": "bully"
+      },
+      "args": [
+        {
+          "flags": [
+            "-b"
+          ],
+          "takes_arg": true,
+          "text": "target AP BSSID"
+        },
+        {
+          "flags": [
+            "-c"
+          ],
+          "takes_arg": true,
+          "text": "channel"
+        },
+        {
+          "flags": [
+            "-B"
+          ],
+          "takes_arg": false,
+          "text": "sequential brute force of the PIN space"
+        },
+        {
+          "flags": [
+            "-F"
+          ],
+          "takes_arg": false,
+          "text": "ignore warnings and force"
+        },
+        {
+          "flags": [
+            "-v"
+          ],
+          "takes_arg": true,
+          "text": "verbosity level 1-3"
+        }
+      ],
+      "examples": [
+        {
+          "title": "WPS attack on a chosen AP",
+          "cmd": "sudo bully -b AA:BB:CC:DD:EE:FF -c 6 wlan0mon"
+        }
+      ],
+      "inputs": "monitor-mode interface plus BSSID",
+      "outputs": "the WPS PIN and recovered passphrase",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "reaver"
+      ],
+      "refs": [
+        "https://github.com/aanarchyy/bully"
+      ]
+    },
+    {
+      "name": "mdk4",
+      "binary": "mdk4",
+      "category": "wireless",
+      "prior": 0.6,
+      "description": "Wireless attack toolkit with modes per letter: deauthentication (d), beacon flooding (b), authentication flooding (a), EAPOL and more.",
+      "packages": {
+        "debian": "mdk4"
+      },
+      "args": [],
+      "examples": [
+        {
+          "title": "deauthentication attack mode",
+          "cmd": "sudo mdk4 wlan0mon d"
+        },
+        {
+          "title": "list the modes",
+          "cmd": "mdk4 --help"
+        }
+      ],
+      "inputs": "monitor-mode interface and a mode letter",
+      "outputs": "attack traffic, little stdout",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "aireplay-ng"
+      ],
+      "refs": [
+        "https://github.com/aircrack-ng/mdk4"
+      ]
+    },
+    {
+      "name": "wifiphisher",
+      "binary": "wifiphisher",
+      "category": "wireless",
+      "prior": 0.6,
+      "description": "Rogue access point framework for WiFi phishing: clones a target network, deauths clients and serves captive-portal phishing pages.",
+      "packages": {
+        "debian": "wifiphisher"
+      },
+      "args": [],
+      "examples": [
+        {
+          "title": "run the interactive wizard",
+          "cmd": "sudo wifiphisher"
+        }
+      ],
+      "inputs": "a wireless card, ideally two for jamming plus AP",
+      "outputs": "phished credentials on the console",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "airgeddon",
+        "fluxion"
+      ],
+      "refs": [
+        "https://github.com/wifiphisher/wifiphisher"
+      ]
     }
   ]
 }

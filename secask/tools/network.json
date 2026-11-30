@@ -2,155 +2,863 @@
   "category": "network",
   "tools": [
     {
-      "name": "tshark", "binary": "tshark", "category": "network", "prior": 0.9,
+      "name": "tshark",
+      "binary": "tshark",
+      "category": "network",
+      "prior": 0.9,
       "description": "Terminal version of Wireshark. Captures live traffic and analyzes PCAP files with full protocol dissection, display filters and field extraction.",
-      "packages": {"debian": "tshark", "arch": "wireshark-cli", "fedora": "wireshark-cli"},
+      "packages": {
+        "debian": "tshark",
+        "arch": "wireshark-cli",
+        "fedora": "wireshark-cli"
+      },
       "args": [
-        {"flags": ["-r"], "takes_arg": true, "text": "read packets from this PCAP file"},
-        {"flags": ["-i"], "takes_arg": true, "text": "capture on this interface, e.g. -i eth0"},
-        {"flags": ["-w"], "takes_arg": true, "text": "write captured packets to this file"},
-        {"flags": ["-Y"], "takes_arg": true, "text": "display filter, e.g. -Y 'dns' or -Y 'http.request'"},
-        {"flags": ["-f"], "takes_arg": true, "text": "capture filter (BPF syntax), e.g. -f 'port 53'"},
-        {"flags": ["-T"], "takes_arg": true, "text": "output format: text, fields, json, ek, pdml"},
-        {"flags": ["-e"], "takes_arg": true, "text": "field to print with -T fields, repeatable, e.g. -e dns.qry.name"},
-        {"flags": ["-E"], "takes_arg": true, "text": "field-printing options, e.g. -E header=y"},
-        {"flags": ["-z"], "takes_arg": true, "text": "statistics modules, e.g. -z io,phs or -z conv,tcp"},
-        {"flags": ["-c"], "takes_arg": true, "text": "stop after this many packets"},
-        {"flags": ["-q"], "takes_arg": false, "text": "quiet, suppress packet output (for statistics)"},
-        {"flags": ["-n"], "takes_arg": false, "text": "do not resolve names"},
-        {"flags": ["-V"], "takes_arg": false, "text": "verbose: full protocol tree for each packet"},
-        {"flags": ["-2"], "takes_arg": false, "text": "two-pass analysis, needed for some statistics"},
-        {"flags": ["-G"], "takes_arg": true, "text": "glossary dumps: use -G fields to list all filterable fields"}
+        {
+          "flags": [
+            "-r"
+          ],
+          "takes_arg": true,
+          "text": "read packets from this PCAP file"
+        },
+        {
+          "flags": [
+            "-i"
+          ],
+          "takes_arg": true,
+          "text": "capture on this interface, e.g. -i eth0"
+        },
+        {
+          "flags": [
+            "-w"
+          ],
+          "takes_arg": true,
+          "text": "write captured packets to this file"
+        },
+        {
+          "flags": [
+            "-Y"
+          ],
+          "takes_arg": true,
+          "text": "display filter, e.g. -Y 'dns' or -Y 'http.request'"
+        },
+        {
+          "flags": [
+            "-f"
+          ],
+          "takes_arg": true,
+          "text": "capture filter (BPF syntax), e.g. -f 'port 53'"
+        },
+        {
+          "flags": [
+            "-T"
+          ],
+          "takes_arg": true,
+          "text": "output format: text, fields, json, ek, pdml"
+        },
+        {
+          "flags": [
+            "-e"
+          ],
+          "takes_arg": true,
+          "text": "field to print with -T fields, repeatable, e.g. -e dns.qry.name"
+        },
+        {
+          "flags": [
+            "-E"
+          ],
+          "takes_arg": true,
+          "text": "field-printing options, e.g. -E header=y"
+        },
+        {
+          "flags": [
+            "-z"
+          ],
+          "takes_arg": true,
+          "text": "statistics modules, e.g. -z io,phs or -z conv,tcp"
+        },
+        {
+          "flags": [
+            "-c"
+          ],
+          "takes_arg": true,
+          "text": "stop after this many packets"
+        },
+        {
+          "flags": [
+            "-q"
+          ],
+          "takes_arg": false,
+          "text": "quiet, suppress packet output (for statistics)"
+        },
+        {
+          "flags": [
+            "-n"
+          ],
+          "takes_arg": false,
+          "text": "do not resolve names"
+        },
+        {
+          "flags": [
+            "-V"
+          ],
+          "takes_arg": false,
+          "text": "verbose: full protocol tree for each packet"
+        },
+        {
+          "flags": [
+            "-2"
+          ],
+          "takes_arg": false,
+          "text": "two-pass analysis, needed for some statistics"
+        },
+        {
+          "flags": [
+            "-G"
+          ],
+          "takes_arg": true,
+          "text": "glossary dumps: use -G fields to list all filterable fields"
+        }
       ],
       "examples": [
-        {"title": "extract all DNS queries from a PCAP", "cmd": "tshark -r capture.pcap -Y 'dns.flags.response == 0' -T fields -e dns.qry.name"},
-        {"title": "list all hostnames requested over HTTP", "cmd": "tshark -r capture.pcap -Y http.request -T fields -e http.host -e http.request.uri"},
-        {"title": "show protocol distribution of a capture", "cmd": "tshark -r capture.pcap -qz io,phs"},
-        {"title": "follow TCP stream number 0 as text", "cmd": "tshark -r capture.pcap -qz follow,tcp,ascii,0"},
-        {"title": "capture 100 packets of port 53 traffic", "cmd": "sudo tshark -i eth0 -f 'port 53' -c 100 -w dns.pcap"},
-        {"title": "find which IPs talk the most in a capture", "cmd": "tshark -r capture.pcap -qz endpoints,ip"},
-        {"title": "extract TLS server names (SNI) seen in a capture", "cmd": "tshark -r capture.pcap -Y tls.handshake.extensions_server_name -T fields -e tls.handshake.extensions_server_name"}
+        {
+          "title": "extract all DNS queries from a PCAP",
+          "cmd": "tshark -r capture.pcap -Y 'dns.flags.response == 0' -T fields -e dns.qry.name"
+        },
+        {
+          "title": "list all hostnames requested over HTTP",
+          "cmd": "tshark -r capture.pcap -Y http.request -T fields -e http.host -e http.request.uri"
+        },
+        {
+          "title": "show protocol distribution of a capture",
+          "cmd": "tshark -r capture.pcap -qz io,phs"
+        },
+        {
+          "title": "follow TCP stream number 0 as text",
+          "cmd": "tshark -r capture.pcap -qz follow,tcp,ascii,0"
+        },
+        {
+          "title": "capture 100 packets of port 53 traffic",
+          "cmd": "sudo tshark -i eth0 -f 'port 53' -c 100 -w dns.pcap"
+        },
+        {
+          "title": "find which IPs talk the most in a capture",
+          "cmd": "tshark -r capture.pcap -qz endpoints,ip"
+        },
+        {
+          "title": "extract TLS server names (SNI) seen in a capture",
+          "cmd": "tshark -r capture.pcap -Y tls.handshake.extensions_server_name -T fields -e tls.handshake.extensions_server_name"
+        }
       ],
       "inputs": "PCAP files with -r or live interfaces with -i",
       "outputs": "packet dissections on stdout; structured with -T json/fields",
-      "dependencies": ["dumpcap (capture permissions)", "libpcap"],
-      "errors": [
-        {"error": "permission denied capturing on interface", "solution": "run with sudo, or grant capture rights: sudo setcap cap_net_raw+ep on dumpcap / add user to wireshark group"},
-        {"error": "syntax error in display filter", "solution": "capture filters (-f) and display filters (-Y) have different syntax; DNS fields like dns.qry.name are display filters only"}
+      "dependencies": [
+        "dumpcap (capture permissions)",
+        "libpcap"
       ],
-      "related": ["wireshark", "tcpdump", "zeek"],
-      "refs": ["https://www.wireshark.org/docs/man-pages/tshark.html"]
+      "errors": [
+        {
+          "error": "permission denied capturing on interface",
+          "solution": "run with sudo, or grant capture rights: sudo setcap cap_net_raw+ep on dumpcap / add user to wireshark group"
+        },
+        {
+          "error": "syntax error in display filter",
+          "solution": "capture filters (-f) and display filters (-Y) have different syntax; DNS fields like dns.qry.name are display filters only"
+        }
+      ],
+      "related": [
+        "wireshark",
+        "tcpdump",
+        "zeek"
+      ],
+      "refs": [
+        "https://www.wireshark.org/docs/man-pages/tshark.html"
+      ]
     },
     {
-      "name": "tcpdump", "binary": "tcpdump", "category": "network", "prior": 0.8,
+      "name": "tcpdump",
+      "binary": "tcpdump",
+      "category": "network",
+      "prior": 0.8,
       "description": "Classic command-line packet capture. Captures and prints packets matching BPF filter expressions; the standard tool for quick traffic inspection.",
-      "packages": {"debian": "tcpdump", "arch": "tcpdump", "fedora": "tcpdump"},
+      "packages": {
+        "debian": "tcpdump",
+        "arch": "tcpdump",
+        "fedora": "tcpdump"
+      },
       "args": [
-        {"flags": ["-i"], "takes_arg": true, "text": "interface to listen on, e.g. -i eth0 or -i any"},
-        {"flags": ["-w"], "takes_arg": true, "text": "write raw packets to this PCAP file"},
-        {"flags": ["-r"], "takes_arg": true, "text": "read packets from a PCAP file"},
-        {"flags": ["-c"], "takes_arg": true, "text": "capture this many packets then stop"},
-        {"flags": ["-n"], "takes_arg": false, "text": "do not resolve hostnames"},
-        {"flags": ["-nn"], "takes_arg": false, "text": "do not resolve hostnames or port names"},
-        {"flags": ["-v"], "takes_arg": false, "text": "verbose; -vv and -vvv for more detail"},
-        {"flags": ["-X"], "takes_arg": false, "text": "print packet contents in hex and ASCII"},
-        {"flags": ["-A"], "takes_arg": false, "text": "print packet contents as ASCII"},
-        {"flags": ["-s"], "takes_arg": true, "text": "bytes per packet to capture, 0 for full packets"},
-        {"flags": ["-q"], "takes_arg": false, "text": "quiet, less protocol detail"},
-        {"flags": ["-l"], "takes_arg": false, "text": "line-buffered output, useful when piping"}
+        {
+          "flags": [
+            "-i"
+          ],
+          "takes_arg": true,
+          "text": "interface to listen on, e.g. -i eth0 or -i any"
+        },
+        {
+          "flags": [
+            "-w"
+          ],
+          "takes_arg": true,
+          "text": "write raw packets to this PCAP file"
+        },
+        {
+          "flags": [
+            "-r"
+          ],
+          "takes_arg": true,
+          "text": "read packets from a PCAP file"
+        },
+        {
+          "flags": [
+            "-c"
+          ],
+          "takes_arg": true,
+          "text": "capture this many packets then stop"
+        },
+        {
+          "flags": [
+            "-n"
+          ],
+          "takes_arg": false,
+          "text": "do not resolve hostnames"
+        },
+        {
+          "flags": [
+            "-nn"
+          ],
+          "takes_arg": false,
+          "text": "do not resolve hostnames or port names"
+        },
+        {
+          "flags": [
+            "-v"
+          ],
+          "takes_arg": false,
+          "text": "verbose; -vv and -vvv for more detail"
+        },
+        {
+          "flags": [
+            "-X"
+          ],
+          "takes_arg": false,
+          "text": "print packet contents in hex and ASCII"
+        },
+        {
+          "flags": [
+            "-A"
+          ],
+          "takes_arg": false,
+          "text": "print packet contents as ASCII"
+        },
+        {
+          "flags": [
+            "-s"
+          ],
+          "takes_arg": true,
+          "text": "bytes per packet to capture, 0 for full packets"
+        },
+        {
+          "flags": [
+            "-q"
+          ],
+          "takes_arg": false,
+          "text": "quiet, less protocol detail"
+        },
+        {
+          "flags": [
+            "-l"
+          ],
+          "takes_arg": false,
+          "text": "line-buffered output, useful when piping"
+        }
       ],
       "examples": [
-        {"title": "watch DNS queries live", "cmd": "sudo tcpdump -i any -n port 53"},
-        {"title": "capture all traffic to a PCAP for later analysis", "cmd": "sudo tcpdump -i eth0 -w capture.pcap -s 0", "notes": "analyze afterwards with tshark or wireshark"},
-        {"title": "watch HTTP requests in plain text", "cmd": "sudo tcpdump -i eth0 -A -n 'tcp port 80'"},
-        {"title": "read back specific traffic from a capture file", "cmd": "tcpdump -r capture.pcap -n 'host 10.0.0.5 and port 443'"}
+        {
+          "title": "watch DNS queries live",
+          "cmd": "sudo tcpdump -i any -n port 53"
+        },
+        {
+          "title": "capture all traffic to a PCAP for later analysis",
+          "cmd": "sudo tcpdump -i eth0 -w capture.pcap -s 0",
+          "notes": "analyze afterwards with tshark or wireshark"
+        },
+        {
+          "title": "watch HTTP requests in plain text",
+          "cmd": "sudo tcpdump -i eth0 -A -n 'tcp port 80'"
+        },
+        {
+          "title": "read back specific traffic from a capture file",
+          "cmd": "tcpdump -r capture.pcap -n 'host 10.0.0.5 and port 443'"
+        }
       ],
       "inputs": "live interfaces; filter expressions in BPF syntax as trailing arguments",
       "outputs": "packet summaries on stdout; PCAP files with -w",
-      "dependencies": ["libpcap", "root or capture capabilities"],
-      "errors": [
-        {"error": "permission denied / no suitable device found", "solution": "run with sudo or add capture capabilities; tcpdump needs raw socket access"},
-        {"error": "syntax error in filter expression", "solution": "BPF syntax: combine primitives with and/or/not, e.g. 'tcp port 443 and host 1.2.3.4'"}
+      "dependencies": [
+        "libpcap",
+        "root or capture capabilities"
       ],
-      "related": ["tshark", "wireshark", "zeek"],
-      "refs": ["https://www.tcpdump.org/manpages/tcpdump.1.html"]
+      "errors": [
+        {
+          "error": "permission denied / no suitable device found",
+          "solution": "run with sudo or add capture capabilities; tcpdump needs raw socket access"
+        },
+        {
+          "error": "syntax error in filter expression",
+          "solution": "BPF syntax: combine primitives with and/or/not, e.g. 'tcp port 443 and host 1.2.3.4'"
+        }
+      ],
+      "related": [
+        "tshark",
+        "wireshark",
+        "zeek"
+      ],
+      "refs": [
+        "https://www.tcpdump.org/manpages/tcpdump.1.html"
+      ]
     },
     {
-      "name": "Wireshark", "binary": "wireshark", "category": "network", "prior": 0.7,
+      "name": "Wireshark",
+      "binary": "wireshark",
+      "category": "network",
+      "prior": 0.7,
       "description": "The standard graphical network protocol analyzer. Deep inspection of hundreds of protocols, powerful filtering, stream following, statistics and export. GUI tool; tshark is its CLI sibling.",
-      "packages": {"debian": "wireshark", "arch": "wireshark-qt", "fedora": "wireshark"},
+      "packages": {
+        "debian": "wireshark",
+        "arch": "wireshark-qt",
+        "fedora": "wireshark"
+      },
       "args": [
-        {"flags": ["-r"], "takes_arg": true, "text": "open this PCAP file"},
-        {"flags": ["-i"], "takes_arg": true, "text": "start capturing on this interface"},
-        {"flags": ["-k"], "takes_arg": false, "text": "start capturing immediately"},
-        {"flags": ["-Y"], "takes_arg": true, "text": "start with this display filter applied"},
-        {"flags": ["-f"], "takes_arg": true, "text": "capture filter when starting live capture"},
-        {"flags": ["-w"], "takes_arg": true, "text": "capture output file"}
+        {
+          "flags": [
+            "-r"
+          ],
+          "takes_arg": true,
+          "text": "open this PCAP file"
+        },
+        {
+          "flags": [
+            "-i"
+          ],
+          "takes_arg": true,
+          "text": "start capturing on this interface"
+        },
+        {
+          "flags": [
+            "-k"
+          ],
+          "takes_arg": false,
+          "text": "start capturing immediately"
+        },
+        {
+          "flags": [
+            "-Y"
+          ],
+          "takes_arg": true,
+          "text": "start with this display filter applied"
+        },
+        {
+          "flags": [
+            "-f"
+          ],
+          "takes_arg": true,
+          "text": "capture filter when starting live capture"
+        },
+        {
+          "flags": [
+            "-w"
+          ],
+          "takes_arg": true,
+          "text": "capture output file"
+        }
       ],
       "examples": [
-        {"title": "open a capture file in the GUI", "cmd": "wireshark capture.pcap"},
-        {"title": "start capturing on eth0 immediately", "cmd": "sudo wireshark -i eth0 -k"}
+        {
+          "title": "open a capture file in the GUI",
+          "cmd": "wireshark capture.pcap"
+        },
+        {
+          "title": "start capturing on eth0 immediately",
+          "cmd": "sudo wireshark -i eth0 -k"
+        }
       ],
       "inputs": "PCAP files or live interfaces",
       "outputs": "GUI dissection; exported files in many formats",
-      "dependencies": ["dumpcap", "libpcap"],
+      "dependencies": [
+        "dumpcap",
+        "libpcap"
+      ],
       "errors": [],
-      "related": ["tshark", "tcpdump", "zeek"],
-      "refs": ["https://www.wireshark.org/docs/"]
+      "related": [
+        "tshark",
+        "tcpdump",
+        "zeek"
+      ],
+      "refs": [
+        "https://www.wireshark.org/docs/"
+      ]
     },
     {
-      "name": "Zeek", "binary": "zeek", "category": "network", "prior": 0.6,
+      "name": "Zeek",
+      "binary": "zeek",
+      "category": "network",
+      "prior": 0.6,
       "description": "Network security monitor. Transforms network traffic into structured, high-level event logs (connections, DNS, HTTP, SSL, files) — the standard for network forensics and detection.",
-      "packages": {"debian": "zeek", "arch": "zeek"},
+      "packages": {
+        "debian": "zeek",
+        "arch": "zeek"
+      },
       "args": [
-        {"flags": ["-r"], "takes_arg": true, "text": "read and analyze this PCAP file"},
-        {"flags": ["-i"], "takes_arg": true, "text": "monitor this interface live"},
-        {"flags": ["-C"], "takes_arg": false, "text": "ignore checksum errors"},
-        {"flags": ["local"], "takes_arg": false, "text": "load the local site policy (standard log output)"},
-        {"flags": ["-e"], "takes_arg": true, "text": "execute additional zeek script code"},
-        {"flags": ["LogAscii::use_json=T"], "takes_arg": false, "text": "write logs in JSON instead of TSV (as a script argument)"}
+        {
+          "flags": [
+            "-r"
+          ],
+          "takes_arg": true,
+          "text": "read and analyze this PCAP file"
+        },
+        {
+          "flags": [
+            "-i"
+          ],
+          "takes_arg": true,
+          "text": "monitor this interface live"
+        },
+        {
+          "flags": [
+            "-C"
+          ],
+          "takes_arg": false,
+          "text": "ignore checksum errors"
+        },
+        {
+          "flags": [
+            "local"
+          ],
+          "takes_arg": false,
+          "text": "load the local site policy (standard log output)"
+        },
+        {
+          "flags": [
+            "-e"
+          ],
+          "takes_arg": true,
+          "text": "execute additional zeek script code"
+        },
+        {
+          "flags": [
+            "LogAscii::use_json=T"
+          ],
+          "takes_arg": false,
+          "text": "write logs in JSON instead of TSV (as a script argument)"
+        }
       ],
       "examples": [
-        {"title": "generate protocol logs from a PCAP", "cmd": "zeek -r capture.pcap local", "notes": "creates conn.log, dns.log, http.log, ssl.log etc. in the current directory"},
-        {"title": "analyze a PCAP with JSON logs", "cmd": "zeek -r capture.pcap local LogAscii::use_json=T"},
-        {"title": "extract only DNS analysis into logs", "cmd": "zeek -r capture.pcap protocols/dns/log-dns"}
+        {
+          "title": "generate protocol logs from a PCAP",
+          "cmd": "zeek -r capture.pcap local",
+          "notes": "creates conn.log, dns.log, http.log, ssl.log etc. in the current directory"
+        },
+        {
+          "title": "analyze a PCAP with JSON logs",
+          "cmd": "zeek -r capture.pcap local LogAscii::use_json=T"
+        },
+        {
+          "title": "extract only DNS analysis into logs",
+          "cmd": "zeek -r capture.pcap protocols/dns/log-dns"
+        }
       ],
       "inputs": "PCAP files with -r or live traffic with -i",
       "outputs": "TSV/JSON log files: conn.log, dns.log, http.log, ssl.log, files.log and more",
-      "dependencies": ["libpcap"],
-      "errors": [
-        {"error": "logs appear empty for a known-busy capture", "solution": "checksums of captured traffic often fail on capture hardware; add -C to ignore them"}
+      "dependencies": [
+        "libpcap"
       ],
-      "related": ["suricata", "tshark", "tcpdump"],
-      "refs": ["https://docs.zeek.org/"]
+      "errors": [
+        {
+          "error": "logs appear empty for a known-busy capture",
+          "solution": "checksums of captured traffic often fail on capture hardware; add -C to ignore them"
+        }
+      ],
+      "related": [
+        "suricata",
+        "tshark",
+        "tcpdump"
+      ],
+      "refs": [
+        "https://docs.zeek.org/"
+      ]
     },
     {
-      "name": "Suricata", "binary": "suricata", "category": "network", "prior": 0.6,
+      "name": "Suricata",
+      "binary": "suricata",
+      "category": "network",
+      "prior": 0.6,
       "description": "Network IDS/IPS. Inspects traffic against signature rules (Snort-compatible) and produces alert and protocol logs in JSON (eve.json); can run live or offline on PCAPs.",
-      "packages": {"debian": "suricata", "arch": "suricata"},
+      "packages": {
+        "debian": "suricata",
+        "arch": "suricata"
+      },
       "args": [
-        {"flags": ["-r"], "takes_arg": true, "text": "analyze this PCAP file offline"},
-        {"flags": ["-i"], "takes_arg": true, "text": "monitor this interface"},
-        {"flags": ["-c"], "takes_arg": true, "text": "configuration file, usually /etc/suricata/suricata.yaml"},
-        {"flags": ["-S"], "takes_arg": true, "text": "use only this rules file"},
-        {"flags": ["-l"], "takes_arg": true, "text": "log output directory"},
-        {"flags": ["-k"], "takes_arg": true, "text": "checksum validation: all or none"},
-        {"flags": ["-T", "--test-config"], "takes_arg": false, "text": "test the configuration and exit"},
-        {"flags": ["--list-app-layer-protos"], "takes_arg": false, "text": "list supported application protocols"}
+        {
+          "flags": [
+            "-r"
+          ],
+          "takes_arg": true,
+          "text": "analyze this PCAP file offline"
+        },
+        {
+          "flags": [
+            "-i"
+          ],
+          "takes_arg": true,
+          "text": "monitor this interface"
+        },
+        {
+          "flags": [
+            "-c"
+          ],
+          "takes_arg": true,
+          "text": "configuration file, usually /etc/suricata/suricata.yaml"
+        },
+        {
+          "flags": [
+            "-S"
+          ],
+          "takes_arg": true,
+          "text": "use only this rules file"
+        },
+        {
+          "flags": [
+            "-l"
+          ],
+          "takes_arg": true,
+          "text": "log output directory"
+        },
+        {
+          "flags": [
+            "-k"
+          ],
+          "takes_arg": true,
+          "text": "checksum validation: all or none"
+        },
+        {
+          "flags": [
+            "-T",
+            "--test-config"
+          ],
+          "takes_arg": false,
+          "text": "test the configuration and exit"
+        },
+        {
+          "flags": [
+            "--list-app-layer-protos"
+          ],
+          "takes_arg": false,
+          "text": "list supported application protocols"
+        }
       ],
       "examples": [
-        {"title": "scan a PCAP for known-bad signatures", "cmd": "suricata -r capture.pcap -c /etc/suricata/suricata.yaml -l logs/", "notes": "alerts end up in logs/fast.log and logs/eve.json"},
-        {"title": "scan with a single custom ruleset", "cmd": "suricata -r capture.pcap -S myrules.rules -l logs/"},
-        {"title": "test config before deployment", "cmd": "suricata -T -c /etc/suricata/suricata.yaml"}
+        {
+          "title": "scan a PCAP for known-bad signatures",
+          "cmd": "suricata -r capture.pcap -c /etc/suricata/suricata.yaml -l logs/",
+          "notes": "alerts end up in logs/fast.log and logs/eve.json"
+        },
+        {
+          "title": "scan with a single custom ruleset",
+          "cmd": "suricata -r capture.pcap -S myrules.rules -l logs/"
+        },
+        {
+          "title": "test config before deployment",
+          "cmd": "suricata -T -c /etc/suricata/suricata.yaml"
+        }
       ],
       "inputs": "PCAPs with -r or live interfaces; rules in Snort format",
       "outputs": "fast.log alerts, eve.json structured events, per-protocol logs",
-      "dependencies": ["ruleset, e.g. Emerging Threats (suricata-update)"],
-      "errors": [
-        {"error": "no alerts despite obvious bad traffic", "solution": "rules must be installed and enabled in suricata.yaml; run suricata-update or pass -S with a rules file"}
+      "dependencies": [
+        "ruleset, e.g. Emerging Threats (suricata-update)"
       ],
-      "related": ["zeek", "tshark", "snort"],
-      "refs": ["https://docs.suricata.io/"]
+      "errors": [
+        {
+          "error": "no alerts despite obvious bad traffic",
+          "solution": "rules must be installed and enabled in suricata.yaml; run suricata-update or pass -S with a rules file"
+        }
+      ],
+      "related": [
+        "zeek",
+        "tshark",
+        "snort"
+      ],
+      "refs": [
+        "https://docs.suricata.io/"
+      ]
+    },
+    {
+      "name": "mitmproxy",
+      "binary": "mitmproxy",
+      "category": "network",
+      "prior": 0.7,
+      "description": "Interactive HTTPS-intercepting proxy: inspect, modify and replay HTTP/1, HTTP/2 and WebSocket traffic. mitmdump is its scripted mode.",
+      "packages": {
+        "debian": "mitmproxy"
+      },
+      "args": [
+        {
+          "flags": [
+            "-p"
+          ],
+          "takes_arg": true,
+          "text": "listen port"
+        },
+        {
+          "flags": [
+            "--mode"
+          ],
+          "takes_arg": true,
+          "text": "proxy mode: regular, transparent, reverse:URL"
+        },
+        {
+          "flags": [
+            "-s"
+          ],
+          "takes_arg": true,
+          "text": "run this python addon script"
+        },
+        {
+          "flags": [
+            "-w"
+          ],
+          "takes_arg": true,
+          "text": "write flows to this file"
+        },
+        {
+          "flags": [
+            "-r"
+          ],
+          "takes_arg": true,
+          "text": "read flows from this file instead of listening"
+        }
+      ],
+      "examples": [
+        {
+          "title": "interactive intercepting proxy",
+          "cmd": "mitmproxy -p 8080"
+        },
+        {
+          "title": "log all traffic to a file",
+          "cmd": "mitmdump -p 8080 -w flows.mitm"
+        }
+      ],
+      "inputs": "clients pointed at the proxy port",
+      "outputs": "interactive console or flow files",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "burpsuite",
+        "zaproxy"
+      ],
+      "refs": [
+        "https://mitmproxy.org/"
+      ]
+    },
+    {
+      "name": "ettercap",
+      "binary": "ettercap",
+      "category": "network",
+      "prior": 0.7,
+      "description": "The classic man-in-the-middle suite: ARP poisoning, traffic sniffing with protocol dissectors, and active content injection through etterfilter scripts.",
+      "packages": {
+        "debian": "ettercap-common"
+      },
+      "args": [
+        {
+          "flags": [
+            "-T"
+          ],
+          "takes_arg": false,
+          "text": "text interface"
+        },
+        {
+          "flags": [
+            "-G"
+          ],
+          "takes_arg": false,
+          "text": "GTK interface"
+        },
+        {
+          "flags": [
+            "-M"
+          ],
+          "takes_arg": true,
+          "text": "MITM method, e.g. arp:remote"
+        },
+        {
+          "flags": [
+            "-i"
+          ],
+          "takes_arg": true,
+          "text": "interface"
+        },
+        {
+          "flags": [
+            "-q"
+          ],
+          "takes_arg": false,
+          "text": "quiet: do not print packet contents"
+        }
+      ],
+      "examples": [
+        {
+          "title": "poison between a host and the gateway",
+          "cmd": "sudo ettercap -T -M arp:remote /192.168.1.1// /192.168.1.50//"
+        },
+        {
+          "title": "sniff the whole segment",
+          "cmd": "sudo ettercap -T -i eth0 -M arp:remote /// ///"
+        }
+      ],
+      "inputs": "interface plus target pairs",
+      "outputs": "captured credentials and connections in realtime",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "bettercap",
+        "responder"
+      ],
+      "refs": [
+        "https://www.ettercap-project.org/"
+      ]
+    },
+    {
+      "name": "macchanger",
+      "binary": "macchanger",
+      "category": "network",
+      "prior": 0.5,
+      "description": "Changes a network interface's MAC address — for avoiding MAC filtering or blending into a network.",
+      "packages": {
+        "debian": "macchanger"
+      },
+      "args": [
+        {
+          "flags": [
+            "-r"
+          ],
+          "takes_arg": false,
+          "text": "fully random MAC"
+        },
+        {
+          "flags": [
+            "-m"
+          ],
+          "takes_arg": true,
+          "text": "set this exact MAC"
+        },
+        {
+          "flags": [
+            "-s"
+          ],
+          "takes_arg": false,
+          "text": "show current MACs and exit"
+        },
+        {
+          "flags": [
+            "-l"
+          ],
+          "takes_arg": false,
+          "text": "list known vendors"
+        },
+        {
+          "flags": [
+            "-a"
+          ],
+          "takes_arg": false,
+          "text": "random MAC of the same vendor"
+        }
+      ],
+      "examples": [
+        {
+          "title": "randomize the wireless interface MAC",
+          "cmd": "sudo macchanger -r wlan0"
+        },
+        {
+          "title": "check what is set",
+          "cmd": "macchanger -s wlan0"
+        }
+      ],
+      "inputs": "interface name",
+      "outputs": "old/new/permanent MAC comparison",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "airmon-ng"
+      ],
+      "refs": [
+        "https://github.com/alobbs/macchanger"
+      ]
+    },
+    {
+      "name": "ngrep",
+      "binary": "ngrep",
+      "category": "network",
+      "prior": 0.6,
+      "description": "Network grep: matches regexes against live or captured packet payloads — quick credential and content spotting without wireshark.",
+      "packages": {
+        "debian": "ngrep"
+      },
+      "args": [
+        {
+          "flags": [
+            "-d"
+          ],
+          "takes_arg": true,
+          "text": "interface to listen on"
+        },
+        {
+          "flags": [
+            "-i"
+          ],
+          "takes_arg": false,
+          "text": "case-insensitive matching"
+        },
+        {
+          "flags": [
+            "-q"
+          ],
+          "takes_arg": false,
+          "text": "quiet: only matching packets"
+        },
+        {
+          "flags": [
+            "-x"
+          ],
+          "takes_arg": false,
+          "text": "print in hex"
+        },
+        {
+          "flags": [
+            "-t"
+          ],
+          "takes_arg": false,
+          "text": "print timestamps"
+        }
+      ],
+      "examples": [
+        {
+          "title": "watch for credentials in HTTP posts",
+          "cmd": "sudo ngrep -q -d eth0 -i 'pass|pwd' tcp port 80"
+        },
+        {
+          "title": "watch DNS queries",
+          "cmd": "sudo ngrep -d eth0 -q '' udp port 53"
+        }
+      ],
+      "inputs": "a regex and optional BPF filter",
+      "outputs": "matching packets with payloads",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "tcpdump",
+        "tshark"
+      ],
+      "refs": [
+        "https://github.com/jpr5/ngrep"
+      ]
     }
   ]
 }

@@ -1368,6 +1368,327 @@
       "refs": [
         "https://github.com/alexxy/netdiscover"
       ]
+    },
+    {
+      "name": "dnsenum",
+      "binary": "dnsenum",
+      "category": "recon",
+      "prior": 0.6,
+      "description": "Classic DNS enumeration: zone transfers, brute-force subdomains, Google scraping, reverse lookup of netblocks.",
+      "packages": {
+        "debian": "dnsenum"
+      },
+      "args": [
+        {
+          "flags": [
+            "--dnsserver"
+          ],
+          "takes_arg": true,
+          "text": "name server to query"
+        },
+        {
+          "flags": [
+            "-f"
+          ],
+          "takes_arg": true,
+          "text": "subdomain brute-force wordlist"
+        },
+        {
+          "flags": [
+            "-o"
+          ],
+          "takes_arg": true,
+          "text": "XML output file"
+        },
+        {
+          "flags": [
+            "--threads"
+          ],
+          "takes_arg": true,
+          "text": "query threads"
+        },
+        {
+          "flags": [
+            "--enum"
+          ],
+          "takes_arg": false,
+          "text": "shortcut: enable several enumeration modes at once"
+        }
+      ],
+      "examples": [
+        {
+          "title": "full enumeration of a domain",
+          "cmd": "dnsenum --enum example.com"
+        },
+        {
+          "title": "brute force with a wordlist",
+          "cmd": "dnsenum -f subdomains.txt example.com"
+        }
+      ],
+      "inputs": "a domain",
+      "outputs": "records, subdomains and netblocks",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "dnsrecon",
+        "fierce"
+      ],
+      "refs": [
+        "https://github.com/fwaeytens/dnsenum"
+      ]
+    },
+    {
+      "name": "sublist3r",
+      "binary": "sublist3r",
+      "category": "recon",
+      "prior": 0.6,
+      "description": "Passive subdomain enumeration through search engines and certificate transparency sources, with an optional brute-force module.",
+      "packages": {
+        "debian": "sublist3r"
+      },
+      "args": [
+        {
+          "flags": [
+            "-d"
+          ],
+          "takes_arg": true,
+          "text": "domain"
+        },
+        {
+          "flags": [
+            "-o"
+          ],
+          "takes_arg": true,
+          "text": "output file"
+        },
+        {
+          "flags": [
+            "-v"
+          ],
+          "takes_arg": false,
+          "text": "verbose realtime output"
+        },
+        {
+          "flags": [
+            "-b"
+          ],
+          "takes_arg": false,
+          "text": "enable the bruteforce module"
+        },
+        {
+          "flags": [
+            "-t"
+          ],
+          "takes_arg": true,
+          "text": "threads"
+        }
+      ],
+      "examples": [
+        {
+          "title": "passive subdomain enumeration",
+          "cmd": "sublist3r -d example.com -o subs.txt"
+        }
+      ],
+      "inputs": "a domain",
+      "outputs": "subdomain list on stdout/file",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "subfinder",
+        "amass"
+      ],
+      "refs": [
+        "https://github.com/aboul3la/Sublist3r"
+      ]
+    },
+    {
+      "name": "onesixtyone",
+      "binary": "onesixtyone",
+      "category": "recon",
+      "prior": 0.5,
+      "description": "Very fast SNMP scanner: sweeps networks for SNMP responders and guesses community strings from a list.",
+      "packages": {
+        "debian": "onesixtyone"
+      },
+      "args": [
+        {
+          "flags": [
+            "-c"
+          ],
+          "takes_arg": true,
+          "text": "community strings file"
+        },
+        {
+          "flags": [
+            "-i"
+          ],
+          "takes_arg": true,
+          "text": "file of hosts to scan"
+        },
+        {
+          "flags": [
+            "-o"
+          ],
+          "takes_arg": true,
+          "text": "output file"
+        }
+      ],
+      "examples": [
+        {
+          "title": "scan a network for SNMP",
+          "cmd": "onesixtyone -c community.txt 192.168.1.0/24"
+        },
+        {
+          "title": "scan a host list",
+          "cmd": "onesixtyone -c community.txt -i hosts.txt -o snmp.txt"
+        }
+      ],
+      "inputs": "community list and targets",
+      "outputs": "responding hosts with their system description",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "snmpwalk",
+        "nmap"
+      ],
+      "refs": [
+        "https://github.com/trailofbits/onesixtyone"
+      ]
+    },
+    {
+      "name": "snmpwalk",
+      "binary": "snmpwalk",
+      "category": "recon",
+      "prior": 0.6,
+      "description": "Net-SNMP's MIB browser: walks the SNMP tree of a device dumping interfaces, processes, users, shares and routing depending on the device.",
+      "packages": {
+        "debian": "snmp"
+      },
+      "args": [
+        {
+          "flags": [
+            "-v"
+          ],
+          "takes_arg": true,
+          "text": "SNMP version: 1, 2c or 3"
+        },
+        {
+          "flags": [
+            "-c"
+          ],
+          "takes_arg": true,
+          "text": "community string"
+        },
+        {
+          "flags": [
+            "-O"
+          ],
+          "takes_arg": true,
+          "text": "output options, e.g. -On numeric OIDs"
+        }
+      ],
+      "examples": [
+        {
+          "title": "walk everything with public",
+          "cmd": "snmpwalk -v2c -c public 192.168.1.1"
+        },
+        {
+          "title": "numeric output for scripting",
+          "cmd": "snmpwalk -v2c -c public -On 192.168.1.1"
+        }
+      ],
+      "inputs": "host, version, community and optional OID",
+      "outputs": "OID/value lines for the whole tree",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "onesixtyone"
+      ],
+      "refs": [
+        "http://www.net-snmp.org/"
+      ]
+    },
+    {
+      "name": "hping3",
+      "binary": "hping3",
+      "category": "recon",
+      "prior": 0.6,
+      "description": "Crafts and sends custom TCP/UDP/ICMP packets: firewall probing, traceroute with arbitrary protocols, port scanning and stress testing.",
+      "packages": {
+        "debian": "hping3"
+      },
+      "args": [
+        {
+          "flags": [
+            "-S"
+          ],
+          "takes_arg": false,
+          "text": "set the SYN flag"
+        },
+        {
+          "flags": [
+            "-p"
+          ],
+          "takes_arg": true,
+          "text": "destination port"
+        },
+        {
+          "flags": [
+            "-c"
+          ],
+          "takes_arg": true,
+          "text": "packet count"
+        },
+        {
+          "flags": [
+            "-i"
+          ],
+          "takes_arg": true,
+          "text": "interval between packets"
+        },
+        {
+          "flags": [
+            "--flood"
+          ],
+          "takes_arg": false,
+          "text": "send as fast as possible"
+        },
+        {
+          "flags": [
+            "-a"
+          ],
+          "takes_arg": true,
+          "text": "spoof this source address"
+        },
+        {
+          "flags": [
+            "-A"
+          ],
+          "takes_arg": false,
+          "text": "set the ACK flag"
+        }
+      ],
+      "examples": [
+        {
+          "title": "SYN probe one port",
+          "cmd": "sudo hping3 -S -p 80 -c 3 192.168.1.1"
+        },
+        {
+          "title": "test firewall response speed",
+          "cmd": "sudo hping3 -S -p 443 --flood 192.168.1.1"
+        }
+      ],
+      "inputs": "target plus crafted flag set",
+      "outputs": "per-packet replies with flags and timing",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "nmap",
+        "masscan"
+      ],
+      "refs": [
+        "https://github.com/antirez/hping"
+      ]
     }
   ]
 }

@@ -1062,6 +1062,49 @@
       "refs": [
         "https://rizin.re/"
       ]
+    },
+    {
+      "name": "dex2jar",
+      "binary": "d2j-dex2jar",
+      "category": "reversing",
+      "prior": 0.6,
+      "description": "Converts Android APK/DEX bytecode into a standard JAR so Java decompilers and analysis tools can read it.",
+      "packages": {
+        "debian": "dex2jar"
+      },
+      "args": [
+        {
+          "flags": [
+            "-o"
+          ],
+          "takes_arg": true,
+          "text": "output jar file"
+        },
+        {
+          "flags": [
+            "-f"
+          ],
+          "takes_arg": false,
+          "text": "force overwrite"
+        }
+      ],
+      "examples": [
+        {
+          "title": "convert an apk to a jar",
+          "cmd": "d2j-dex2jar app.apk -o app.jar"
+        }
+      ],
+      "inputs": "an APK or dex file",
+      "outputs": "a .jar decompilable with jadx or a Java decompiler",
+      "dependencies": [],
+      "errors": [],
+      "related": [
+        "apktool",
+        "jadx"
+      ],
+      "refs": [
+        "https://github.com/pxb1988/dex2jar"
+      ]
     }
   ]
 }
