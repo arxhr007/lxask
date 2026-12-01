@@ -55,6 +55,14 @@ sh install.sh                                   # about 1.1 GB, once; no root ne
 lxask "find files bigger than 1GB in my home folder"
 ```
 
+For cybersecurity work only, add the optional security catalogue (about 310 KiB;
+everyone else needs nothing more):
+
+```sh
+lxask sec --install
+lxask sec "scan my network for open ports"
+```
+
 With Nix instead: `nix run github:arxhr007/lxask -- "…"` tries it without installing
 anything, `nix profile install github:arxhr007/lxask` installs it.
 
