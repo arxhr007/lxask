@@ -131,6 +131,11 @@ untouched. Nothing is run. As with answers, an option the documentation says not
 about gets no line rather than an invented one, and `unverified:` marks what the
 manual does not know.
 
+With the shell integration below, you can also explain a command while editing it.
+For example, type `du -sh . | sort -h` at the prompt, press **Ctrl+X**, then **Ctrl+G**.
+The explanation appears above the prompt. You can continue editing at the same
+cursor position. This shortcut uses the documentation index and works without a model.
+
 ## Straight into your prompt (Ctrl+G)
 
 Add one line to your shell's startup file:

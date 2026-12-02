@@ -17,6 +17,12 @@ __lxask_widget() {
     fi
 }
 bind -x '"\C-g": __lxask_widget'
+__lxask_explain_widget() {
+    [[ -n "${READLINE_LINE//[[:space:]]/}" ]] || return 0
+    printf '\n' >&2
+    lxask --explain "$READLINE_LINE" >&2
+}
+bind -x '"\C-x\C-g": __lxask_explain_widget'
 "#;
 
 const ZSH: &str = r#"# lxask: type what you want to do, press Ctrl+G, and the line becomes the command.
@@ -35,6 +41,14 @@ __lxask_widget() {
 }
 zle -N __lxask_widget
 bindkey '^G' __lxask_widget
+__lxask_explain_widget() {
+    [[ -n ${BUFFER//[[:space:]]/} ]] || return 0
+    zle -I
+    lxask --explain "$BUFFER" >&2
+    zle reset-prompt
+}
+zle -N __lxask_explain_widget
+bindkey '^X^G' __lxask_explain_widget
 "#;
 
 const FISH: &str = r#"# lxask: type what you want to do, press Ctrl+G, and the line becomes the command.
@@ -52,6 +66,15 @@ function __lxask_widget
 end
 bind \cg __lxask_widget
 bind -M insert \cg __lxask_widget
+function __lxask_explain_widget
+    set -l line (commandline | string collect)
+    string trim -- "$line" | string length -q; or return
+    printf '\n' >&2
+    lxask --explain "$line" >&2
+    commandline --function repaint
+end
+bind \cx\cg __lxask_explain_widget
+bind -M insert \cx\cg __lxask_explain_widget
 "#;
 
 /// The script for `shell`, or None for a shell without one.
