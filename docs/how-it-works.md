@@ -69,6 +69,8 @@ still fails is shown as `unverified:`.
 
 For requests such as “without find”, a single-step answer uses the original
 wording. Each part of a multi-step answer inherits the excluded programs.
+For word counts, final lines, recursive file listings and single-file removal,
+the model can see a worked example using an allowed alternative and different operands.
 If a candidate fails a check, its retry sees the command and the reason. A
 candidate that uses an excluded program is withheld even with `--no-retry`.
 If every candidate uses one, the step shows the reason and has no command.

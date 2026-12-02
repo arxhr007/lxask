@@ -23,21 +23,23 @@ static RECURSIVE: LazyRe = re!(r"\b(?:recursiv\w*|subdirector(?:y|ies)|nested di
 static LIST_FILES: LazyRe = re!(r"\b(?:list|show|print)\b.*\bfiles\b", "i");
 static REMOVE_ONE: LazyRe = re!(r#"^\s*(?:delete|remove)\s+(?:the\s+(?:single\s+)?file\s+(?:named\s+)?)?(?:'[^']+'|"[^"]+"|[\w./-]+\.[\w-]+)\s*(?:[.,!?]|without\b|$)"#, "i");
 
-// Give the model a relevant manual fact when an everyday text or file operation
-// needs a substitute. Only suggest tools the request allows.
-fn alternative_note(task: &str, excluded: &[String]) -> Option<&'static str> {
+// A worked example uses other operands, so the actual task still supplies its own
+// files and counts. Only demonstrate alternatives the request allows.
+fn alternative_example(task: &str, excluded: &[String]) -> Option<(&'static str, &'static str)> {
     let has = |program: &str| excluded.iter().any(|p| p == program);
     if has("wc") && !has("awk") && WORD_TOTAL.is_match(task) {
-        Some("For a word total, awk's NF counts the fields on one line. Sum NF across all input records and print the total once, including zero for empty input.")
+        Some(("Count all words in 'meeting notes.md' without wc", "awk '{total+=NF} END {print total+0}' 'meeting notes.md'"))
     } else if has("tail") && !has("awk") && FINAL_LINES.is_match(task) {
-        Some("For the last N lines of FILE, awk can keep a circular buffer. Use awk -v n=N 'n>0 {a[NR%n]=$0} END {for(i=(NR>n?NR-n+1:1);i<=NR;i++) print a[i%n]}' FILE, substituting the requested count and file.")
+        Some(("Show the last 8 lines of messages.log without tail",
+            "awk -v n=8 'n>0 {a[NR%n]=$0} END {for(i=(NR>n?NR-n+1:1);i<=NR;i++) print a[i%n]}' messages.log"))
     } else if has("find") && !has("bash") && !has("printf") && !has("shopt")
         && RECURSIVE.is_match(task) && LIST_FILES.is_match(task)
         && constraints::requirements(task).iter().any(|(kind, _, _)| *kind == "extension")
     {
-        Some(r#"In Bash, **/ matches zero or more directories with globstar enabled. Example for regular files of one suffix: shopt -s globstar nullglob; for f in ROOT/**/*.EXT; do if [[ -f "$f" && ! -L "$f" ]]; then printf '%s\n' "$f"; fi; done. Substitute the requested root and suffix. Enable dotglob to include hidden names when needed."#)
+        Some(("List regular .md files recursively under manuals without find",
+            r#"(shopt -s globstar nullglob dotglob; for f in manuals/**/*.md; do if [[ -f "$f" && ! -L "$f" ]]; then printf '%s\n' "$f"; fi; done)"#))
     } else if has("rm") && !has("unlink") && REMOVE_ONE.is_match(task) {
-        Some("To remove a single named file, unlink removes its directory entry. Emptying or truncating a file leaves it present. unlink takes one file operand.")
+        Some(("Remove the file 'obsolete note.md' without rm", "unlink -- 'obsolete note.md'"))
     } else {
         None
     }
@@ -210,9 +212,11 @@ pub fn answer(
         let mut notes = search(&task)?;
         notes.retain(|doc| !ruled.contains(&crate::retrieve::program(&doc.cmd).to_lowercase()));
         let mut messages = build_messages(&instruction, &notes);
-        if let Some(note) = alternative_note(&task, &ruled) {
-            let user = messages.last_mut().expect("build_messages includes the task");
-            user.content = format!("{note}\n\n{}", user.content);
+        if let Some((example, command)) = alternative_example(&task, &ruled) {
+            messages.splice(1..1, [
+                Message { role: "user", content: format!("Question: {example}") },
+                Message { role: "assistant", content: crate::prompt::format_answer(command) },
+            ]);
         }
         let mut best = checked(&task, chat(&messages)?, catalog, question);
         let mut tries = 1;
@@ -571,10 +575,16 @@ mod tests {
             if m[0].content.starts_with("You split") {
                 return Ok(Some("- count the lines".into()));
             }
-            assert!(m[1].content.ends_with(question));
+            assert_eq!(m.iter().map(|msg| msg.role).collect::<Vec<_>>(), ["system", "user", "assistant", "user"]);
+            assert!(m.last().unwrap().content.ends_with(question));
+            Ok(Some(crate::prompt::format_answer("wc -w story.txt")))
+        };
+        let mut retry = |m: &[Message], _: usize| {
+            assert!(!m[1].content.contains("objected to"));
+            assert!(m.last().unwrap().content.contains("the request says without wc; the command uses it"));
             Ok(Some(crate::prompt::format_answer("awk '{n+=NF} END {print n+0}' story.txt")))
         };
-        let steps = answer(question, &mut chat, &mut |_| Ok(vec![]), None, None, None).unwrap();
+        let steps = answer(question, &mut chat, &mut |_| Ok(vec![]), None, Some(&mut retry), None).unwrap();
         assert_eq!(steps[0].task, question);
         assert!(steps[0].misses.is_empty());
     }
@@ -629,15 +639,15 @@ mod tests {
     }
 
     #[test]
-    fn alternative_notes_apply_only_to_the_matching_operation_and_allowed_tools() {
-        assert!(alternative_note("display the final four lines", &["tail".into()]).is_some());
-        assert!(alternative_note("list the .log files under logs, subdirectories included", &["find".into()]).is_some());
-        assert!(alternative_note("count words in notes.txt", &["wc".into(), "awk".into()]).is_none());
-        assert!(alternative_note("print lines matching a password", &["wc".into()]).is_none());
-        assert!(alternative_note("remove blank lines from notes.txt", &["rm".into()]).is_none());
-        assert!(alternative_note("print the last 3 lines", &["tail".into(), "awk".into()]).is_none());
-        assert!(alternative_note("discard the last 3 lines", &["tail".into()]).is_none());
-        assert!(alternative_note("delete files recursively", &["find".into()]).is_none());
+    fn alternative_examples_apply_only_to_the_matching_operation_and_allowed_tools() {
+        assert!(alternative_example("display the final four lines", &["tail".into()]).is_some());
+        assert!(alternative_example("list the .log files under logs, subdirectories included", &["find".into()]).is_some());
+        assert!(alternative_example("count words in notes.txt", &["wc".into(), "awk".into()]).is_none());
+        assert!(alternative_example("print lines matching a password", &["wc".into()]).is_none());
+        assert!(alternative_example("remove blank lines from notes.txt", &["rm".into()]).is_none());
+        assert!(alternative_example("print the last 3 lines", &["tail".into(), "awk".into()]).is_none());
+        assert!(alternative_example("discard the last 3 lines", &["tail".into()]).is_none());
+        assert!(alternative_example("delete files recursively", &["find".into()]).is_none());
     }
 
     #[test]
