@@ -155,7 +155,10 @@ pub fn upgrade() -> u8 {
         }
         _ => {}
     }
-    match Command::new("sh").arg(&script).status() {
+    let mut installer = Command::new("sh");
+    installer.arg(&script);
+    if config::explain_only() { installer.arg("--explain-only"); }
+    match installer.status() {
         Ok(status) => status.code().unwrap_or(1) as u8,
         Err(error) => {
             eprintln!("lxask: cannot run sh: {error}");

@@ -1,5 +1,12 @@
 # Install
 
+For explanations without a generation model, download the release installer and run
+`sh install.sh --explain-only` (about 84 MB on Linux). Try
+`lxask --explain "du -sh ."`. The profile includes the CLI, documentation index
+and notices. It also works with `--from DIR` for an offline install.
+`lxask --upgrade` preserves the profile. Run `sh install.sh --full` to add generation;
+matching files are checked and reused. `lxask --doctor` checks the local setup.
+
 ## Requirements
 
 - 64-bit Linux on x86_64 or ARM64 (ARMv8-A: Raspberry Pi 4 and 5, ARM servers).

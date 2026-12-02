@@ -1,0 +1,51 @@
+name: Release execution benchmarks
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+      - name: Build CLI and evaluation bindings
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libclang-dev cmake
+          cargo build --release --locked --manifest-path rust/Cargo.toml -p lxask
+          cargo build --release --locked --manifest-path rust/Cargo.toml -p lxask-py --features pyo3/extension-module
+          cp rust/target/release/lib_core.so src/lxask/_core.abi3.so
+      - name: Install matching assets and generate paired predictions
+        env:
+          LXASK_UPDATE_CHECK: "off"
+          LXASK_HISTORY: "off"
+          PYTHONPATH: src
+        run: |
+          sh scripts/install.sh --program rust/target/release/lxask --no-serve --no-test
+          python -m pip install pytest
+          LXASK_TEST_BINARY="$PWD/rust/target/release/lxask" LXASK_TEST_ASSETS="$HOME/.local/share/lxask" python -m pytest -q tests/test_live_profiles.py
+          python scripts/verifier_comparison.py generate evalsets/exec_tasks.jsonl runs/verifier --binary rust/target/release/lxask
+          for set in refinement_regressions refinement_heldout; do
+            python scripts/refinement_eval.py "evalsets/$set.jsonl" "runs/$set-commands.jsonl" --binary rust/target/release/lxask
+          done
+          python scripts/verifier_comparison.py generate evalsets/exec_regressions.jsonl runs/regression --binary rust/target/release/lxask
+      - name: Score predicted commands in a disposable offline container
+        run: |
+          for variant in on off; do
+            sh scripts/score_offline.sh exec_tasks "verifier/$variant-commands" "verify-$variant"
+          done
+          for set in refinement_regressions refinement_heldout; do
+            sh scripts/score_offline.sh "$set" "$set-commands" "$set"
+          done
+          sh scripts/score_offline.sh exec_regressions regression/on-commands regression
+          python scripts/verifier_comparison.py compare runs/verify-off.jsonl runs/verify-on.jsonl > runs/paired.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: execution-benchmarks
+          path: runs/

@@ -50,6 +50,12 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends cmake libclang-dev
       - name: Program tests
         run: cargo test --release --manifest-path rust/Cargo.toml -p lxask
+      - name: Exercise terminal sessions and Ctrl+G in real shells
+        run: |
+          sudo apt-get install -y zsh fish
+          python3 -m venv /tmp/lxask-widget-tests
+          /tmp/lxask-widget-tests/bin/pip install pytest pexpect
+          LXASK_TEST_BINARY="$PWD/rust/target/release/lxask" /tmp/lxask-widget-tests/bin/pytest -q tests/test_terminal_cli.py tests/test_shell_widget.py
 
   macos:
     # releases have no macOS program: it is built from source (docs/install.md), so the

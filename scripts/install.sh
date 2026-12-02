@@ -2,6 +2,8 @@
 # Install lxask from a release: the program, the model, the encoder and the docs index.
 #
 #   sh install.sh                 # download the release (gh, or a token for a private repo)
+#   sh install.sh --explain-only  # just the program and documentation for --explain
+#   sh install.sh --full          # add generation to an explain-only installation
 #   sh install.sh --from DIR      # offline: the release files already copied into DIR
 #   sh install.sh --serve | --no-serve   # answer the "keep lxask loaded?" question
 #   sh install.sh --skip-memory-check   # install with under 1.3 GB of memory anyway
@@ -30,9 +32,12 @@ LOCAL=""  # --program: a program built here, used instead of the release's
 TEST=1
 SERVE=""  # auto or off: from --serve / --no-serve, else asked
 MEMCHECK=1
+PROFILE=full
 
 while [ $# -gt 0 ]; do
     case $1 in
+        --explain-only) PROFILE=explain-only; shift ;;
+        --full) PROFILE=full; shift ;;
         --from) FROM=$2; shift 2 ;;
         --tag) TAG=$2; shift 2 ;;
         --program) LOCAL=$2; shift 2 ;;
@@ -137,7 +142,7 @@ for limit in /sys/fs/cgroup/memory.max /sys/fs/cgroup/memory/memory.limit_in_byt
         *) if [ -n "$MEM_KB" ] && [ $((bytes / 1024)) -lt "$MEM_KB" ]; then MEM_KB=$((bytes / 1024)); fi ;;
     esac
 done
-if [ "$MEMCHECK" = 1 ] && [ -n "$MEM_KB" ] && [ "$MEM_KB" -lt 1310720 ]; then
+if [ "$PROFILE" = full ] && [ "$MEMCHECK" = 1 ] && [ -n "$MEM_KB" ] && [ "$MEM_KB" -lt 1310720 ]; then
     die "this machine has $((MEM_KB / 1024)) MB of memory; lxask needs about 1.3 GB free while it answers (a Raspberry Pi needs 2 GB or more). --skip-memory-check installs anyway"
 fi
 # The release's Linux programs need glibc; a program built here was built for this libc.
@@ -302,7 +307,13 @@ listed() {  # listed PATTERN: the first file in SHA256SUMS whose name matches
 MODEL=$(listed 'lxask-[[:alnum:]_.+-]+\.gguf')
 RESTRICT=$(listed 'restrict-[[:alnum:]_.+-]+\.gguf')
 PRECISION=$(listed 'precision-[[:alnum:]_.+-]+\.gguf')
-[ -n "$MODEL" ] || die "SHA256SUMS does not list a lxask-*.gguf model"
+ASSETS="docs.sqlite"
+INDEX_FILES="docs.sqlite"
+if [ "$PROFILE" = full ]; then
+    [ -n "$MODEL" ] || die "SHA256SUMS does not list a lxask-*.gguf model"
+    ASSETS="$ASSETS embed.gguf $MODEL $RESTRICT $PRECISION"
+    INDEX_FILES="$INDEX_FILES embed.gguf"
+fi
 EXTRA="$(listed LICENSE) $(listed NOTICE)"  # releases before 0.8.1 have neither
 
 # An upgrade often keeps the model (940 MB) and changes only the program and the index.
@@ -324,7 +335,7 @@ NEED=""
 if [ -n "$MODEL" ] && [ -f "$(installed_path "$MODEL")" ] || [ -f "$DATA/docs.sqlite" ]; then
     say "checking which installed files are unchanged"
 fi
-for name in embed.gguf docs.sqlite $MODEL $RESTRICT $PRECISION; do
+for name in $ASSETS; do
     if unchanged "$name"; then KEPT="$KEPT $name"; else NEED="$NEED $name"; fi
 done
 KEPT=${KEPT# }
@@ -337,7 +348,9 @@ else
     NEED="$PROGRAM $NEED $EXTRA"
 fi
 if [ "$METHOD" != copy ]; then
-    if [ -n "$MODEL" ] && kept "$MODEL"; then
+    if [ "$PROFILE" = explain-only ]; then
+        say "downloading the program and documentation (about 84 MB)"
+    elif [ -n "$MODEL" ] && kept "$MODEL"; then
         say "downloading the rest of $REPO $TAG"
     else
         if [ "$METHOD" = gh ]; then via=" with gh"; else via=""; fi
@@ -367,44 +380,43 @@ chmod 755 "$STAGE/$PROGRAM"
 "$STAGE/$PROGRAM" --version >/dev/null 2>&1 || die "$PROGRAM does not run here (glibc 2.28 or newer needed)"
 
 # The previous files stay beside the new ones as *.previous, for going back.
-for name in embed.gguf docs.sqlite; do
+for name in $INDEX_FILES; do
     kept "$name" && continue  # already in place
     if [ -f "$DATA/$name" ] && [ ! -L "$DATA/$name" ] && ! same "$DATA/$name" "$STAGE/$name"; then
         mv "$DATA/$name" "$DATA/$name.previous"
     fi
     mv "$STAGE/$name" "$DATA/$name"
 done
-if ! kept "$MODEL"; then
-    if [ "$DATA/model.gguf" -ef "$DATA/models/$MODEL" ]; then
-        # A release can change the contents without renaming the model. A backup
-        # symlink to that filename would point at the new weights after the move.
-        ln -L "$DATA/model.gguf" "$STAGE/model.previous" 2>/dev/null || cp "$DATA/model.gguf" "$STAGE/model.previous"
-        mv -f "$STAGE/model.previous" "$DATA/model.gguf.previous"
+if [ "$PROFILE" = full ]; then
+    if ! kept "$MODEL"; then
+        if [ "$DATA/model.gguf" -ef "$DATA/models/$MODEL" ]; then
+            # A release can change the contents without renaming the model. A backup
+            # symlink to that filename would point at the new weights after the move.
+            ln -L "$DATA/model.gguf" "$STAGE/model.previous" 2>/dev/null || cp "$DATA/model.gguf" "$STAGE/model.previous"
+            mv -f "$STAGE/model.previous" "$DATA/model.gguf.previous"
+        fi
+        mv "$STAGE/$MODEL" "$DATA/models/$MODEL"
     fi
-    mv "$STAGE/$MODEL" "$DATA/models/$MODEL"
-fi
-legacy="$DATA/models/linu-${MODEL#lxask-}"
-if [ -L "$DATA/model.gguf" ] && [ ! -L "$DATA/models" ] && [ ! -L "$legacy" ] &&
-    [ "$DATA/model.gguf" -ef "$legacy" ] && same "$legacy" "$DATA/models/$MODEL"; then
-    # Only deduplicate the installer's legacy filename, never a user's symlink target.
-    rm -f "$legacy"
-elif [ -f "$DATA/model.gguf" ] && ! [ "$DATA/model.gguf" -ef "$DATA/models/$MODEL" ]; then
-    mv -f "$DATA/model.gguf" "$DATA/model.gguf.previous"
-fi
-ln -sfn "$DATA/models/$MODEL" "$DATA/model.gguf"
-# The adapters are made for this model: ones from an older release would not fit it.
-ADAPTER=""
-for kind in restrict precision; do
-    if [ $kind = restrict ]; then name=$RESTRICT; else name=$PRECISION; fi
-    if [ -n "$name" ] && present "$name"; then
-        kept "$name" || mv "$STAGE/$name" "$DATA/models/$name"
-        ln -sfn "$DATA/models/$name" "$DATA/$kind.gguf"
-        ADAPTER="$ADAPTER $name"
-    elif [ -L "$DATA/$kind.gguf" ]; then
-        rm -f "$DATA/$kind.gguf"
+    legacy="$DATA/models/linu-${MODEL#lxask-}"
+    if [ -L "$DATA/model.gguf" ] && [ ! -L "$DATA/models" ] && [ ! -L "$legacy" ] &&
+        [ "$DATA/model.gguf" -ef "$legacy" ] && same "$legacy" "$DATA/models/$MODEL"; then
+        # Only deduplicate the installer's legacy filename, never a user's symlink target.
+        rm -f "$legacy"
+    elif [ -f "$DATA/model.gguf" ] && ! [ "$DATA/model.gguf" -ef "$DATA/models/$MODEL" ]; then
+        mv -f "$DATA/model.gguf" "$DATA/model.gguf.previous"
     fi
-done
-ADAPTER=${ADAPTER# }
+    ln -sfn "$DATA/models/$MODEL" "$DATA/model.gguf"
+    # The adapters are made for this model: ones from an older release would not fit it.
+    for kind in restrict precision; do
+        if [ $kind = restrict ]; then name=$RESTRICT; else name=$PRECISION; fi
+        if [ -n "$name" ] && present "$name"; then
+            kept "$name" || mv "$STAGE/$name" "$DATA/models/$name"
+            ln -sfn "$DATA/models/$name" "$DATA/$kind.gguf"
+        elif [ -L "$DATA/$kind.gguf" ]; then
+            rm -f "$DATA/$kind.gguf"
+        fi
+    done
+fi
 for name in $OPTIONAL; do
     if [ -f "$STAGE/$name" ]; then mv "$STAGE/$name" "$DATA/$name"; fi
 done
@@ -414,7 +426,9 @@ if [ -e "$BIN/lxask" ] || [ -L "$BIN/lxask" ]; then
     mv -f "$BIN/lxask" "$DATA/lxask.previous"  # an older lxask
 fi
 mv "$STAGE/$PROGRAM" "$BIN/lxask"
-say "installed lxask (${LOCAL:-$PROGRAM}) and $MODEL${ADAPTER:+ with its adapters $ADAPTER}; the command is $BIN/lxask"
+printf '%s\n' "$PROFILE" > "$STAGE/install-profile"
+mv "$STAGE/install-profile" "$DATA/install-profile"
+say "installed lxask ($PROFILE); the command is $BIN/lxask"
 # A server the old lxask started holds the old model and answers no newer program:
 # stopped, so the next question starts one of this version (any version obeys a stop).
 LXASK_HOME="$DATA" with_timeout 30 "$BIN/lxask" --stop 2>&1 | grep -q 'server stopped' \
@@ -457,6 +471,13 @@ esac
 
 # Faster answers: with serve = auto, the first question starts lxask in the background
 # and later ones ask it (about 2 s instead of 7); it stops itself after 30 idle minutes.
+if [ "$PROFILE" = explain-only ]; then
+    if [ "$TEST" = 1 ]; then
+        LXASK_SERVER= LXASK_HOME="$DATA" "$BIN/lxask" --explain "du -sh ." || die "could not explain with the installed index"
+    fi
+    say 'try: lxask --explain "du -sh ."; add generation with sh install.sh --full'
+    exit 0
+fi
 SETTINGS="$DATA/settings"
 if [ -z "$SERVE" ] && grep -q '^[[:space:]]*serve[[:space:]]*=' "$SETTINGS" 2>/dev/null; then
     SERVE=keep  # asked on an earlier install

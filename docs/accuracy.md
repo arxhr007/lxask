@@ -35,6 +35,29 @@ punish near-misses — wrong filenames, missing quotes, wrong flags, files
 touched that should be left alone — more than doubled strict execution success
 over the base pipeline (35.0% → 73.8%).
 
+### Paired execution run on release 1.5.15
+
+On the 46 hand-written file and text tasks, verification on and off both solved
+**41/46**. No task changed from wrong to right or right to wrong. The five misses
+were `no-tail`, `no-find`, `no-rm`, `no-wc-words` and `concatenate`. Commands were
+generated with the installed Linux x86-64-v3 release and its shipped assets, then
+scored in a network-disabled Python 3.12 Debian container. The [paired task records](benchmarks/verifier-1.5.15.json) include both commands, verdicts, timings and asset hashes.
+
+| Verifier | Warm median | Warm p95 | Fresh process startup | Peak RSS |
+|---|---:|---:|---:|---:|
+| off | 4.43 s | 9.24 s | 7.80 s | 1,372,800 KiB |
+| on | 8.48 s | 17.87 s | 6.64 s | 1,385,372 KiB |
+
+One batch per setting, four threads on a Ryzen 9 270 under Ubuntu WSL2. Startup
+times measure an empty batch in a new process with OS file caches available.
+Other development jobs shared the machine. These figures describe this run;
+the 46 tasks do not establish the effect on harder or multi-step requests.
+
+Run `scripts/verifier_comparison.py generate` on an installed release to collect
+per-task predictions, timings and machine details. The Release execution benchmarks
+workflow scores each variant with the existing strict harness and uploads the
+paired transitions, failures, raw predictions, and refinement outcomes.
+
 ### The second look
 
 The execution benchmarks above predate the second look added in 1.5.9. They do

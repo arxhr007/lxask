@@ -17,6 +17,7 @@ from pathlib import Path
 
 import gradio as gr
 
+os.environ["LXASK_HISTORY"] = "off"  # inherited by the server and every client
 LXASK = "lxask"
 REPO = "https://github.com/arxhr007/lxask"
 MAX_QUESTION = 300
