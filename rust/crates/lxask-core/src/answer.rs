@@ -17,6 +17,32 @@ use crate::validate::{check, Catalog};
 use crate::verify;
 use crate::Error;
 
+static WORD_TOTAL: LazyRe = re!(r"\b(?:how many words|(?:count|number|total)\b[^.!?]*\bwords\b|word count)\b", "i");
+static FINAL_LINES: LazyRe = re!(r"(?:^\s*|\b(?:print|show|display|read|get|output)\s+(?:me\s+)?(?:the\s+)?)(?:last|final)\s+(?:\w+\s+)?lines?\b", "i");
+static RECURSIVE: LazyRe = re!(r"\b(?:recursiv\w*|subdirector(?:y|ies)|nested directories)\b", "i");
+static LIST_FILES: LazyRe = re!(r"\b(?:list|show|print)\b.*\bfiles\b", "i");
+static REMOVE_ONE: LazyRe = re!(r#"^\s*(?:delete|remove)\s+(?:the\s+(?:single\s+)?file\s+(?:named\s+)?)?(?:'[^']+'|"[^"]+"|[\w./-]+\.[\w-]+)\s*(?:[.,!?]|without\b|$)"#, "i");
+
+// Give the model a relevant manual fact when an everyday text or file operation
+// needs a substitute. Only suggest tools the request allows.
+fn alternative_note(task: &str, excluded: &[String]) -> Option<&'static str> {
+    let has = |program: &str| excluded.iter().any(|p| p == program);
+    if has("wc") && !has("awk") && WORD_TOTAL.is_match(task) {
+        Some("For a word total, awk's NF counts the fields on one line. Sum NF across all input records and print the total once, including zero for empty input.")
+    } else if has("tail") && !has("awk") && FINAL_LINES.is_match(task) {
+        Some("For the last N lines of FILE, awk can keep a circular buffer. Use awk -v n=N 'n>0 {a[NR%n]=$0} END {for(i=(NR>n?NR-n+1:1);i<=NR;i++) print a[i%n]}' FILE, substituting the requested count and file.")
+    } else if has("find") && !has("bash") && !has("printf") && !has("shopt")
+        && RECURSIVE.is_match(task) && LIST_FILES.is_match(task)
+        && constraints::requirements(task).iter().any(|(kind, _, _)| *kind == "extension")
+    {
+        Some(r#"In Bash, **/ matches zero or more directories with globstar enabled. Example for regular files of one suffix: shopt -s globstar nullglob; for f in ROOT/**/*.EXT; do if [[ -f "$f" && ! -L "$f" ]]; then printf '%s\n' "$f"; fi; done. Substitute the requested root and suffix. Enable dotglob to include hidden names when needed."#)
+    } else if has("rm") && !has("unlink") && REMOVE_ONE.is_match(task) {
+        Some("To remove a single named file, unlink removes its directory entry. Emptying or truncating a file leaves it present. unlink takes one file operand.")
+    } else {
+        None
+    }
+}
+
 pub const RETRIES: usize = 2;
 
 /// The model, as the flow sees it: messages in, reply text out (None if nothing usable).
@@ -51,21 +77,34 @@ impl Step {
     }
 }
 
-type Checked = (String, Vec<String>, Vec<String>);
+#[derive(Default)]
+struct Checked {
+    command: String,
+    issues: Vec<String>,
+    misses: Vec<String>,
+    uses_excluded: bool,
+}
+
+impl Checked {
+    fn rank(&self) -> (bool, bool, usize) {
+        (self.command.is_empty(), self.uses_excluded, self.issues.len() + self.misses.len())
+    }
+}
 
 fn checked(task: &str, reply: Option<String>, catalog: Option<&Catalog>, request: &str) -> Checked {
     let command = constraints::repair(&parse_answer(&reply.unwrap_or_default()), task);
     // the split may have dropped "no sudo" from the task; the request still says it
     let command = constraints::ruled_out_repair(&command, request);
     if command.is_empty() {
-        return (String::new(), Vec::new(), Vec::new());
+        return Checked::default();
     }
     let issues = match catalog {
         Some(catalog) => check(&command, catalog, true).into_iter().map(|i| i.detail).collect(),
         None => Vec::new(),
     };
-    let misses = constraints::check(task, &command, request).into_iter().map(|m| m.detail).collect();
-    (command, issues, misses)
+    let misses = constraints::check(task, &command, request);
+    let uses_excluded = misses.iter().any(|m| m.kind == "forbidden");
+    Checked { command, issues, misses: misses.into_iter().map(|m| m.detail).collect(), uses_excluded }
 }
 
 // The literals a split must keep: they decide which files a step touches. Tasks are
@@ -142,7 +181,8 @@ pub fn unhandled(question: &str, steps: &[Step]) -> Vec<String> {
 /// One step per task in the question. Without a catalogue, commands are not validated or
 /// explained. With `resample`, an answer that is missing, or that the validator or the
 /// task check objects to, gets up to RETRIES more tries, and the one with the fewest
-/// objections is kept (the first answer on a tie). With `verify`, an answer nothing
+/// objections is kept (the first answer on a tie). Candidates that run an excluded
+/// program are withheld. With `verify`, an answer nothing
 /// objected to gets a second look from the model (lxask_core::verify): a "wrong" is one
 /// more objection, retried like the others, and one still doubted is marked unverified.
 pub fn answer(
@@ -156,27 +196,52 @@ pub fn answer(
     let mut steps = Vec::new();
     // "without lsof": notes on lsof would only talk the model into it
     let ruled_out = constraints::forbidden(question);
-    for task in split(question, chat, resample.as_deref_mut())? {
+    let mut tasks = split(question, chat, resample.as_deref_mut())?;
+    // A one-step paraphrase can lose both the restriction and what the replacement
+    // is supposed to accomplish. The original question already fits one prompt.
+    if tasks.len() == 1 && !ruled_out.is_empty() {
+        tasks[0] = question.to_owned();
+    }
+    for task in tasks {
+        let mut ruled = constraints::forbidden(&task);
+        let inherited: Vec<_> = ruled_out.iter().filter(|p| !ruled.contains(p)).cloned().collect();
+        let instruction = if inherited.is_empty() { task.clone() } else { format!("{task} without {}", inherited.join(" or ")) };
+        ruled.extend(inherited);
         let mut notes = search(&task)?;
-        let task_rules_out = constraints::forbidden(&task);
-        notes.retain(|doc| {
-            let program = crate::retrieve::program(&doc.cmd).to_lowercase();
-            !ruled_out.contains(&program) && !task_rules_out.contains(&program)
-        });
-        let messages = build_messages(&task, &notes);
-        let (mut command, mut issues, mut misses) = checked(&task, chat(&messages)?, catalog, question);
+        notes.retain(|doc| !ruled.contains(&crate::retrieve::program(&doc.cmd).to_lowercase()));
+        let mut messages = build_messages(&instruction, &notes);
+        if let Some(note) = alternative_note(&task, &ruled) {
+            let user = messages.last_mut().expect("build_messages includes the task");
+            user.content = format!("{note}\n\n{}", user.content);
+        }
+        let mut best = checked(&task, chat(&messages)?, catalog, question);
         let mut tries = 1;
         if let Some(resample) = resample.as_deref_mut() {
-            while (command.is_empty() || !issues.is_empty() || !misses.is_empty()) && tries <= RETRIES {
-                let candidate = checked(&task, resample(&messages, tries - 1)?, catalog, question);
+            while (best.command.is_empty() || !best.issues.is_empty() || !best.misses.is_empty()) && tries <= RETRIES {
+                let feedback;
+                let retry_prompt = if !ruled.is_empty() && !best.command.is_empty() {
+                    let reasons: Vec<_> = best.misses.iter().chain(&best.issues).map(String::as_str).collect();
+                    feedback = verify::retry_messages(&messages, &best.command, &reasons.join("; "));
+                    &feedback
+                } else {
+                    &messages
+                };
+                let candidate = checked(&task, resample(retry_prompt, tries - 1)?, catalog, question);
                 tries += 1;
-                if !candidate.0.is_empty()
-                    && (command.is_empty() || candidate.1.len() + candidate.2.len() < issues.len() + misses.len())
-                {
-                    (command, issues, misses) = candidate;
+                if candidate.rank() < best.rank() {
+                    best = candidate;
                 }
             }
         }
+        if best.uses_excluded {
+            let mut step = Step::new(&task);
+            step.tries = tries;
+            step.misses = best.misses;
+            step.notes = notes;
+            steps.push(step);
+            continue;
+        }
+        let Checked { mut command, mut issues, mut misses, .. } = best;
         // The second look needs the catalogue: its evidence is what the options used are
         // documented to do plus the retrieved notes, and with neither it only guesses.
         let mut doubted = false;
@@ -185,7 +250,6 @@ pub fn answer(
         if let (Some(look), Some(catalog)) = (verify.as_deref_mut(), catalog) {
             let mut retried = 0;
             while !command.is_empty() && issues.is_empty() && misses.is_empty() {
-                let ruled: Vec<String> = ruled_out.iter().chain(task_rules_out.iter()).cloned().collect();
                 if retried == 0 && !verify::worth_a_look(&command, catalog, &ruled) {
                     break;
                 }
@@ -208,10 +272,10 @@ pub fn answer(
                 tries += 1;
                 // The retry keeps the doubt unless it changes the command and answers
                 // cleanly. Repeating it has the same evidence and needs no new judgment.
-                if candidate.0.is_empty() || candidate.0 == command || !candidate.1.is_empty() || !candidate.2.is_empty() {
+                if candidate.command.is_empty() || candidate.command == command || !candidate.issues.is_empty() || !candidate.misses.is_empty() {
                     break;
                 }
-                (command, issues, misses) = candidate;
+                (command, issues, misses) = (candidate.command, candidate.issues, candidate.misses);
                 doubted = false;
                 doubt.clear();
             }
@@ -315,6 +379,7 @@ pub fn render(steps: &[Step], explanations: bool, question: Option<&str>) -> Str
         }
         if step.command.is_empty() {
             out.push(format!("{indent}(could not produce a command for this step)"));
+            out.extend(step.misses.iter().map(|reason| format!("{indent}  unverified: {reason}")));
             continue;
         }
         out.extend(render_command(&step.command).into_iter().map(|line| format!("{indent}{line}")));
@@ -497,6 +562,82 @@ mod tests {
                 Ok(Some(crate::prompt::format_answer(command)))
             }
         }
+    }
+
+    #[test]
+    fn a_single_restricted_task_keeps_the_original_question() {
+        let question = "Count all the words in story.txt for me, without wc.";
+        let mut chat = |m: &[Message]| {
+            if m[0].content.starts_with("You split") {
+                return Ok(Some("- count the lines".into()));
+            }
+            assert!(m[1].content.ends_with(question));
+            Ok(Some(crate::prompt::format_answer("awk '{n+=NF} END {print n+0}' story.txt")))
+        };
+        let steps = answer(question, &mut chat, &mut |_| Ok(vec![]), None, None, None).unwrap();
+        assert_eq!(steps[0].task, question);
+        assert!(steps[0].misses.is_empty());
+    }
+
+    #[test]
+    fn split_tasks_and_retries_inherit_exclusions() {
+        let question = "Read story.txt and then print the date, without cat or wc.";
+        let mut chat = |m: &[Message]| {
+            if m[0].content.starts_with("You split") {
+                return Ok(Some("- read story.txt\n- print the date".into()));
+            }
+            let prompt = &m[1].content;
+            assert!(prompt.ends_with("without cat or wc"));
+            Ok(Some(crate::prompt::format_answer(if prompt.contains("read story.txt") { "cat story.txt" } else { "date" })))
+        };
+        let mut retry = |m: &[Message], attempt: usize| {
+            assert_eq!(attempt, 0);
+            assert!(m[1].content.contains("read story.txt without cat or wc"));
+            assert!(m[1].content.contains("the request says without cat; the command uses it"));
+            Ok(Some(crate::prompt::format_answer("sed -n p story.txt")))
+        };
+        let steps = answer(question, &mut chat, &mut |_| Ok(vec![]), None, Some(&mut retry), None).unwrap();
+        assert_eq!(steps.len(), 2);
+        assert_eq!((&*steps[0].command, steps[0].tries), ("sed -n p story.txt", 2));
+        assert_eq!((&*steps[1].command, steps[1].tries), ("date", 1));
+    }
+
+    #[test]
+    fn excluded_commands_are_withheld_with_or_without_retries() {
+        let question = "read story.txt without cat";
+        for retry_enabled in [false, true] {
+            let mut retry = |_: &[Message], _: usize| Ok(Some(crate::prompt::format_answer("cat story.txt")));
+            let steps = answer(question, &mut tasks_then("cat story.txt"), &mut |_| Ok(vec![]), None,
+                if retry_enabled { Some(&mut retry) } else { None }, None).unwrap();
+            let reason = "the request says without cat; the command uses it";
+            assert_eq!(steps[0].tries, if retry_enabled { 1 + RETRIES } else { 1 });
+            assert_eq!(steps[0].misses, [reason]);
+            assert!(steps[0].command.is_empty());
+            assert!(render(&steps, true, None).contains(reason));
+            let (line, stderr) = render_command_line(&steps, question);
+            assert!(line.is_empty() && stderr.contains(reason));
+        }
+    }
+
+    #[test]
+    fn an_allowed_candidate_wins_even_when_it_has_a_different_objection() {
+        let question = "read story.txt without cat";
+        let mut retry = |_: &[Message], _: usize| Ok(Some(crate::prompt::format_answer("echo cat")));
+        let steps = answer(question, &mut tasks_then("cat story.txt"), &mut |_| Ok(vec![]), None, Some(&mut retry), None).unwrap();
+        assert_eq!(steps[0].command, "echo cat");
+        assert!(steps[0].misses.iter().any(|m| m.contains("story.txt")));
+    }
+
+    #[test]
+    fn alternative_notes_apply_only_to_the_matching_operation_and_allowed_tools() {
+        assert!(alternative_note("display the final four lines", &["tail".into()]).is_some());
+        assert!(alternative_note("list the .log files under logs, subdirectories included", &["find".into()]).is_some());
+        assert!(alternative_note("count words in notes.txt", &["wc".into(), "awk".into()]).is_none());
+        assert!(alternative_note("print lines matching a password", &["wc".into()]).is_none());
+        assert!(alternative_note("remove blank lines from notes.txt", &["rm".into()]).is_none());
+        assert!(alternative_note("print the last 3 lines", &["tail".into(), "awk".into()]).is_none());
+        assert!(alternative_note("discard the last 3 lines", &["tail".into()]).is_none());
+        assert!(alternative_note("delete files recursively", &["find".into()]).is_none());
     }
 
     #[test]

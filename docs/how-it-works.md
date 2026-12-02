@@ -67,6 +67,12 @@ When a check objects, or no command came back, the model gets up to two more tri
 (sampled, so they differ), and the answer with the fewest objections is kept. What
 still fails is shown as `unverified:`.
 
+For requests such as “without find”, a single-step answer uses the original
+wording. Each part of a multi-step answer inherits the excluded programs.
+If a candidate fails a check, its retry sees the command and the reason. A
+candidate that uses an excluded program is withheld even with `--no-retry`.
+If every candidate uses one, the step shows the reason and has no command.
+
 Slips with exactly one right fix are repaired instead: `head -n 1` after `ps` (that
 is only the header) becomes `head -n 2`; `grep` on a directory gets `-r`; a bare
 crontab line is installed with `crontab`; a command that always needs root gets
