@@ -150,6 +150,14 @@ pub fn verify() -> bool {
     setting("LXASK_VERIFY", "verify").as_deref().and_then(truthy).unwrap_or(true)
 }
 
+pub fn history() -> bool {
+    setting("LXASK_HISTORY", "history").as_deref().and_then(truthy).unwrap_or(true)
+}
+
+pub fn explain_only() -> bool {
+    std::fs::read_to_string(data_home().join("install-profile")).is_ok_and(|s| s.trim() == "explain-only")
+}
+
 /// The catalogue in the index at `index`, reading this machine's manual pages too
 /// unless that is turned off.
 pub fn catalog(index: &Path) -> Option<lxask_core::validate::Catalog> {

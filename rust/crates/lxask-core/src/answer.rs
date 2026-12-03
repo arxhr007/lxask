@@ -380,6 +380,16 @@ pub fn render_command_line(steps: &[Step], question: &str) -> (String, String) {
     (line, notes.join("\n"))
 }
 
+/// Only a single, clean, one-line command belongs in the editable shell buffer.
+pub fn render_widget(steps: &[Step], question: &str) -> (String, String) {
+    let (line, notes) = render_command_line(steps, question);
+    if steps.len() == 1 && !line.is_empty() && !line.contains('\n') && notes.is_empty() {
+        (line, String::new())
+    } else {
+        (String::new(), render(steps, true, Some(question)))
+    }
+}
+
 /// Said after the notes when the line comes commented out.
 pub const COMMENTED_OUT: &str =
     "the command is commented out because of the notes above: read it, then delete the # to run it";
@@ -418,6 +428,19 @@ mod tests {
         // <<- strips leading tabs from the delimiter line; <<< is a here-string, no body
         assert_eq!(render_command("cat <<-END\n\tx\n\tEND\nls"), vec!["$ cat <<-END", "  \tx", "  \tEND", "$ ls"]);
         assert_eq!(render_command("grep x <<< \"$v\"\nls"), vec!["$ grep x <<< \"$v\"", "$ ls"]);
+    }
+
+    #[test]
+    fn widget_displays_dependent_or_flagged_steps_outside_the_buffer() {
+        let steps = [Step { command: "ps".into(), ..Step::new("look up a process") },
+                     Step { command: "lsof -p PID".into(), ..Step::new("inspect that process") }];
+        let (buffer, display) = render_widget(&steps, "inspect a process");
+        assert!(buffer.is_empty() && display.contains("lsof -p PID"));
+        let mut single = steps[0].clone();
+        assert_eq!(render_widget(&[single.clone()], "list processes").0, "ps");
+        single.warnings.push("needs attention".into());
+        let (buffer, display) = render_widget(&[single], "list processes");
+        assert!(buffer.is_empty() && display.contains("needs attention"));
     }
 
     #[test]

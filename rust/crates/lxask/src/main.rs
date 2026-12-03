@@ -2,7 +2,9 @@
 //! documentation. Nothing is executed.
 
 mod config;
+mod doctor;
 mod feedback;
+mod refine;
 mod sec;
 mod server;
 mod shell;
@@ -25,7 +27,7 @@ use lxask_llm::{Embedder, Llm};
 
 const USAGE: &str = "usage: lxask [-h] [--about] [--explain COMMAND ...] [--bad] [--share [N]] [--shell-init SHELL] [--model MODEL] [--index INDEX] \
 [--no-rag] [--no-explain] [--command-only] [--show-context] [--no-retry] [--no-verify] [--threads THREADS] [--serve] [--listen HOST:PORT] \
-[--idle MINUTES] [--stop] [--upgrade] [--version] [question ...]";
+[--idle MINUTES] [--stop] [--upgrade] [--doctor] [--refine] [--version] [question ...]";
 
 const HELP: &str = "\
 Ask how to do something on Linux. Prints commands; never runs them.
@@ -36,6 +38,8 @@ positional arguments:
 options:
   -h, --help         show this help message and exit
   --about            who made lxask, and where it lives
+  --doctor           check the local installation
+  --refine EDIT      revise the last successful request from this terminal
   --explain COMMAND  explain a command you already have, part by part, from the documentation,
                      and check it the way answers are checked; no model is loaded
                      (lxask --explain \"tar -xzvf logs.tar.gz\")
@@ -87,6 +91,9 @@ const ASKED_BACK: u8 = 3;
 #[derive(Default)]
 struct Args {
     question: Vec<String>,
+    refine: bool,
+    previous: Option<Value>,
+    widget: bool,
     bad: bool,
     model: Option<PathBuf>,
     index: Option<PathBuf>,
@@ -142,6 +149,8 @@ fn parse(argv: &[String]) -> Parsed {
                 println!("lxask {}", server::VERSION);
                 return Parsed::Exit(ExitCode::SUCCESS);
             }
+            "--refine" => args.refine = true,
+            "--widget" => { args.widget = true; args.command_only = true; }
             "--bad" => args.bad = true,
             "--no-rag" => args.no_rag = true,
             "--no-explain" => args.no_explain = true,
@@ -209,6 +218,10 @@ fn main() -> ExitCode {
         print!("{}", feedback::share(n, None));
         return ExitCode::SUCCESS;
     }
+    if argv.first().map(String::as_str) == Some("--doctor") {
+        if argv.len() != 1 { return usage_error("--doctor takes no arguments"); }
+        return doctor::run();
+    }
     if argv.first().map(String::as_str) == Some("--about") {
         println!("{}", lxask_core::about::about(server::VERSION));
         return ExitCode::SUCCESS;
@@ -236,11 +249,18 @@ fn main() -> ExitCode {
         Some("debug-embed") => return debug_embed(&argv[1..]),
         _ => {}
     }
-    let args = match parse(&argv) {
+    let mut args = match parse(&argv) {
         Parsed::Run(args) => args,
         Parsed::Exit(code) => return code,
     };
     let question = args.question.join(" ");
+    if args.refine {
+        if args.serve || question.trim().is_empty() { return usage_error("--refine needs an edit to the previous request"); }
+        args.previous = match refine::previous() {
+            Ok(turn) => Some(turn),
+            Err(reason) => return usage_error(reason),
+        };
+    }
     if args.bad {
         println!("{}", feedback::report(&question, None));
         return ExitCode::SUCCESS;
@@ -278,7 +298,7 @@ fn main() -> ExitCode {
     // About lxask itself ("who made you?") or too vague for one command ("add a proxy"):
     // answered before loading anything.
     // With --command-only (a shell prompt) the text goes to the terminal, not the line.
-    if !args.serve {
+    if !args.serve && !args.refine {
         let say = |text: &str| if args.command_only { eprintln!("{text}") } else { println!("{text}") };
         if lxask_core::about::about_itself(&question) {
             say(&lxask_core::about::about(server::VERSION));
@@ -331,7 +351,7 @@ fn main() -> ExitCode {
     let mut broken = None;
     if !args.serve && args.model.is_none() && args.index.is_none() && args.threads.is_none() {
         let mut found = ask_server(&question, &args);
-        if matches!(found, Server::Missing) && config::serve_auto() {
+        if matches!(found, Server::Missing) && config::serve_auto() && (!config::explain_only() || config::model_path().is_file()) {
             // the server it starts has no terminal to say this on
             if let Some(Err(text)) = config::idle_minutes() {
                 eprintln!(
@@ -347,20 +367,16 @@ fn main() -> ExitCode {
         if let Server::Broken(reason) = found {
             broken = Some(reason);
         } else if let Server::Answered(reply) = found {
-            let text = |key: &str| reply.get(key).and_then(Value::as_str).unwrap_or("").to_string();
-            if !text("stderr").is_empty() {
-                eprintln!("{}", text("stderr"));
-            }
-            if !text("stdout").is_empty() {
-                println!("{}", text("stdout"));
-            }
-            say_update();
-            return ExitCode::from(reply.get("code").and_then(Value::as_u64).unwrap_or(0) as u8);
+            return finish(&reply, args.command_only);
         }
     }
 
     let model = args.model.clone().unwrap_or_else(config::model_path);
     if !model.exists() {
+        if config::explain_only() {
+            eprintln!("lxask: this install explains commands. For generation, run sh install.sh --full");
+            return ExitCode::from(2);
+        }
         match &broken {
             Some(reason) => eprintln!(
                 "lxask: the running server did not answer ({reason}), and there is no model at {} to answer here",
@@ -422,15 +438,7 @@ fn main() -> ExitCode {
         return ExitCode::from(code as u8);
     }
     let reply = loaded.borrow_mut().respond(&message(&question, &args), &model);
-    let text = |key: &str| reply.get(key).and_then(Value::as_str).unwrap_or("").to_string();
-    if !text("stderr").is_empty() {
-        eprintln!("{}", text("stderr"));
-    }
-    if !text("stdout").is_empty() || !args.command_only {
-        println!("{}", text("stdout"));
-    }
-    say_update();
-    ExitCode::from(reply.get("code").and_then(Value::as_u64).unwrap_or(0) as u8)
+    finish(&reply, args.command_only)
 }
 
 /// "a newer release is out", when the day's background check saw one (update.rs).
@@ -477,7 +485,8 @@ fn minutes(value: f64) -> String {
 
 fn message(question: &str, args: &Args) -> Value {
     json!({"type": "ask", "question": question, "explain": !args.no_explain, "retry": !args.no_retry,
-           "verify": !args.no_verify, "rag": !args.no_rag, "show_context": args.show_context, "command_only": args.command_only})
+           "verify": !args.no_verify, "rag": !args.no_rag, "show_context": args.show_context, "command_only": args.command_only,
+           "previous": args.previous, "widget": args.widget})
 }
 
 enum Server {
@@ -500,8 +509,6 @@ fn ask_remote(address: &str, message: Value, command_only: bool) -> ExitCode {
         );
         return ExitCode::from(2);
     };
-    let message_question =
-        (message.get("type").and_then(Value::as_str) == Some("ask")).then(|| message["question"].as_str().unwrap_or("").to_string());
     let reply = match server::request_remote(address, &token, message, server::ANSWER_TIMEOUT) {
         Ok(reply) => reply,
         Err(error) => {
@@ -517,28 +524,23 @@ fn ask_remote(address: &str, message: Value, command_only: bool) -> ExitCode {
         );
         return ExitCode::from(1);
     }
-    let text = |key: &str| reply.get(key).and_then(Value::as_str).unwrap_or("").to_string();
-    let code = reply.get("code").and_then(Value::as_u64).unwrap_or(0) as u8;
-    // kept here, so `lxask --bad` on this machine reports this answer
-    if let (Some(question), Some(steps)) =
-        (message_question.as_deref(), reply.get("steps").and_then(Value::as_array))
-    {
-        let steps: Vec<Step> = steps
-            .iter()
-            .map(|s| Step {
-                command: s.get("command").and_then(Value::as_str).unwrap_or("").to_string(),
-                ..Step::new(s.get("task").and_then(Value::as_str).unwrap_or(""))
-            })
-            .collect();
-        feedback::remember(question, &steps, Path::new(&text("model")), None);
+    finish(&reply, command_only)
+}
+
+fn finish(reply: &Value, command_only: bool) -> ExitCode {
+    let code = reply["code"].as_u64().unwrap_or(1) as u8;
+    if code == 0 && config::history() {
+        if let (Some(question), Some(steps)) = (reply["question"].as_str(), reply["steps"].as_array()) {
+            refine::remember(question, steps);
+            let steps: Vec<_> = steps.iter().map(|s| Step {
+                command: s["command"].as_str().unwrap_or("").into(),
+                ..Step::new(s["task"].as_str().unwrap_or(""))
+            }).collect();
+            feedback::remember(question, &steps, Path::new(reply["model"].as_str().unwrap_or("")), None);
+        }
     }
-    if !text("stderr").is_empty() {
-        eprintln!("{}", text("stderr"));
-    }
-    // an empty answer is still a line, as a local one is; a refusal is only its message
-    if !text("stdout").is_empty() || (!command_only && code == 0) {
-        println!("{}", text("stdout"));
-    }
+    if let Some(err) = reply["stderr"].as_str().filter(|s| !s.is_empty()) { eprintln!("{err}"); }
+    if let Some(out) = reply["stdout"].as_str().filter(|s| !s.is_empty() || (!command_only && code == 0)) { println!("{out}"); }
     say_update();
     ExitCode::from(code)
 }
@@ -723,12 +725,40 @@ impl Loaded {
         let flag = |key: &str| message.get(key).and_then(Value::as_bool).unwrap_or(true);
         let question = message.get("question").and_then(Value::as_str).unwrap_or("");
         let started = std::time::Instant::now();
+        let revised;
+        let mut heading = String::new();
+        let question = if !message["previous"].is_null() {
+            let revision = refine::revise(&message["previous"], question, |messages| {
+                let mut llm = self.llm.borrow_mut();
+                llm.specialize(lxask_core::route::Adapter::Precision)?;
+                llm.ask(messages)
+            });
+            match revision {
+                Ok(refine::Revision::Request(q)) => {
+                    revised = q;
+                    heading = format!("Revised request: {revised}");
+                    &revised
+                }
+                Ok(refine::Revision::Clarify(q)) => return json!({"code":3,"stdout":"","stderr":q}),
+                Err(e) => return json!({"code":1,"stdout":"","stderr":e.to_string()}),
+            }
+        } else { question };
         let answered = self.answer(question, flag("rag"), flag("retry"), flag("verify") && config::verify());
         timing("answer", started);
         let steps = match answered {
             Ok(steps) => steps,
             Err(error) => return json!({"stdout": "", "stderr": format!("lxask: {error}"), "code": 1}),
         };
+        if !heading.is_empty() {
+            let mut missed: Vec<_> = steps.iter().flat_map(|s| s.misses.iter().cloned()).collect();
+            missed.extend(answer::unhandled(question, &steps));
+            if steps.is_empty() || steps.iter().any(|s| s.command.trim().is_empty()) {
+                missed.push("could not produce every requested step".into());
+            }
+            if !missed.is_empty() {
+                return json!({"code":1, "stdout":"", "stderr":format!("{heading}\nlxask: could not satisfy this edit: {}. The previous turn is still available.", missed.join("; "))});
+            }
+        }
         let mut stderr = String::new();
         if message.get("show_context").and_then(Value::as_bool).unwrap_or(false) {
             stderr = steps
@@ -737,7 +767,12 @@ impl Loaded {
                 .collect::<Vec<_>>()
                 .join("\n");
         }
-        let stdout = if message.get("command_only").and_then(Value::as_bool).unwrap_or(false) {
+        let command_only = message["command_only"] == true;
+        let mut stdout = if message["widget"] == true {
+            let (line, review) = answer::render_widget(&steps, question);
+            stderr.push_str(&review);
+            line
+        } else if command_only {
             let (line, notes) = answer::render_command_line(&steps, question);
             if !notes.is_empty() {
                 stderr = if stderr.is_empty() { notes } else { format!("{stderr}\n{notes}") };
@@ -746,14 +781,13 @@ impl Loaded {
         } else {
             answer::render(&steps, flag("explain"), Some(question))
         };
-        // A question from another machine (lxask --serve --listen) is remembered there, from
-        // the steps in the reply, so that its `lxask --bad` reports it and this one's does not.
-        if message.get("network").and_then(Value::as_bool) != Some(true) {
-            feedback::remember(question, &steps, model, None);
+        if !heading.is_empty() {
+            if command_only { stderr = format!("{heading}\n{stderr}"); }
+            else { stdout = format!("{heading}\n{stdout}"); }
         }
         let asked: Vec<Value> = steps.iter().map(|s| json!({"task": s.task, "command": s.command})).collect();
         json!({"stdout": stdout, "stderr": stderr, "code": 0, "steps": asked,
-               "model": feedback::file_name(model)})
+               "model": feedback::file_name(model), "question": question})
     }
 }
 

@@ -8,6 +8,7 @@
 
 use std::fs::{self, OpenOptions};
 use std::io::Write;
+use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 
 use serde_json::{json, Value};
@@ -53,6 +54,7 @@ pub fn file_name(model: &Path) -> String {
 /// Keep the answer just given, so `lxask --bad` can report it. Best effort: an
 /// unwritable home costs the feature, never the answer.
 pub fn remember(question: &str, steps: &[Step], model: &Path, home: Option<&Path>) {
+    if !config::history() { return; }
     let record = json!({
         "time": local_time(),
         "question": question,
@@ -61,14 +63,20 @@ pub fn remember(question: &str, steps: &[Step], model: &Path, home: Option<&Path
         "version": env!("CARGO_PKG_VERSION"),
     });
     let path = home.map(Path::to_path_buf).unwrap_or_else(config::data_home).join(LAST);
-    if let Some(parent) = path.parent() {
-        let _ = fs::create_dir_all(parent);
-    }
-    let _ = fs::write(&path, format!("{record}\n"));
+    let _ = write_private(&path, &record);
+}
+
+pub fn write_private(path: &Path, record: &Value) -> Result<(), lxask_core::Error> {
+    crate::staging::replace_file(path, |tmp| {
+        let mut out = OpenOptions::new().create_new(true).write(true).mode(0o600).open(tmp)?;
+        writeln!(out, "{record}")?;
+        Ok(())
+    })
 }
 
 /// Append the last answer, with `note`, to the feedback file; the message to print.
 pub fn report(note: &str, home: Option<&Path>) -> String {
+    if !config::history() { return "lxask: history is disabled".into(); }
     let home: PathBuf = home.map(Path::to_path_buf).unwrap_or_else(config::data_home);
     let Ok(text) = fs::read_to_string(home.join(LAST)) else {
         return "lxask: there is no answer to report yet; ask something first".to_string();
@@ -82,6 +90,7 @@ pub fn report(note: &str, home: Option<&Path>) -> String {
     let written = OpenOptions::new()
         .create(true)
         .append(true)
+        .mode(0o600)
         .open(&path)
         .and_then(|mut out| writeln!(out, "{}", Value::Object(record.clone())));
     if let Err(error) = written {

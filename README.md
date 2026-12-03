@@ -225,6 +225,8 @@ you state, and asks back when a request is too vague to answer.
   `~/.local/share/lxask/settings` turns that off.
 - `lxask --bad "what was wrong"` saves a wrong answer on your machine; `lxask --share`
   turns it into a GitHub issue you can submit. Nothing is sent otherwise.
+- `lxask --refine "only .log files"` revises the last request from this terminal. The revised request is printed above the answer.
+- `sh install.sh --explain-only` installs the CLI and docs in about 84 MB on Linux. `lxask --doctor` checks the installation.
 - `lxask --command-only "..."` prints just the command, for scripts.
 - `lxask --explain "tar -xzvf logs.tar.gz"` explains a command you already have, part by
   part, from the man pages and tldr, and checks it; no model is loaded, so it is instant.

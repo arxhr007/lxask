@@ -35,11 +35,11 @@ def manifest(release, *, omit=None, marker=" "):
     (release / "SHA256SUMS").write_text("".join(lines))
 
 
-def install(release, *, local_program=True):
+def install(release, *options, local_program=True):
     home = release.parent
     program = ["--program", str(home / "local-program")] if local_program else []
     return subprocess.run(
-        ["sh", str(INSTALLER), "--from", str(release), *program, "--no-serve", "--no-test", "--skip-memory-check"],
+        ["sh", str(INSTALLER), "--from", str(release), *program, "--no-serve", "--no-test", "--skip-memory-check", *options],
         env={"HOME": str(home), "LXASK_HOME": str(home / "data"), "LXASK_BIN": str(home / "bin"),
              "PATH": os.pathsep.join([str(home / "bin"), os.defpath])},
         capture_output=True, text=True, timeout=20, start_new_session=True,
@@ -88,6 +88,28 @@ def test_damaged_download_leaves_installed_data_alone(release):
     (release / "docs.sqlite").write_bytes(b"incomplete")
     assert install(release).returncode != 0
     assert (data / "docs.sqlite").read_bytes() == b"previous index"
+
+
+def test_explain_only_and_conversion_to_full(release):
+    data = release.parent / "data"
+    for name in ("LICENSE", "NOTICE"):
+        (release / name).write_text(name)
+    manifest(release)
+    (release / MODEL).unlink()
+    (release / "embed.gguf").unlink()
+    for _ in range(2):
+        result = install(release, "--explain-only")
+        assert result.returncode == 0, result.stderr
+        assert (data / "install-profile").read_text().strip() == "explain-only"
+        assert (data / "docs.sqlite").is_file() and (data / "NOTICE").is_file()
+        assert not any(data.rglob("*.gguf")) and not (data / "settings").exists()
+    for name in (MODEL, "embed.gguf"):
+        (release / name).write_bytes(name.encode())
+    (release / "docs.sqlite").unlink()  # full install must reuse the verified copy
+    result = install(release, "--full")
+    assert result.returncode == 0, result.stderr
+    assert (data / "model.gguf").is_file()
+    assert (data / "install-profile").read_text().strip() == "full"
 
 
 def test_upgrade_keeps_user_owned_model_target(release):

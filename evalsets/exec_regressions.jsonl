@@ -1,0 +1,3 @@
+{"id":"csv-second","q":"print the second comma-separated column of data.csv, one value per line","setup":["printf 'red apple,pear\\nblue plum,green grape\\n' > data.csv"],"expect":{"lines":["pear","green grape"]}}
+{"id":"edit-all-configs","q":"replace foo with bar in every .conf file in this directory, updating the files in place","setup":["printf 'foo foo\\n' > a.conf; printf 'foo\\n' > b.conf; printf 'foo\\n' > keep.txt"],"check":"test \"$(cat a.conf)\" = 'bar bar' && test \"$(cat b.conf)\" = bar","unchanged":["keep.txt"]}
+{"id":"recent-in-git","q":"list the regular files directly in this folder modified in the last 24 hours","setup":["git init -q; touch recent old; touch -d '3 days ago' old"],"expect":{"set":["recent"]}}

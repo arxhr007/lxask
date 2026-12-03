@@ -41,6 +41,12 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(2);
 pub const ANSWER_TIMEOUT: Duration = Duration::from_secs(600);
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
+// Older daemons write history on the server and ignore widget/refinement fields.
+// Use a distinct wire version so they decline these requests before answering.
+fn wire_version(message: &Value) -> &'static str {
+    if message["type"] == "ask" { concat!(env!("CARGO_PKG_VERSION"), "/ask2") } else { VERSION }
+}
+
 pub fn socket_path() -> PathBuf {
     match std::env::var("XDG_RUNTIME_DIR").ok().filter(|v| !v.is_empty()) {
         Some(runtime) => PathBuf::from(runtime).join("lxask").join(SOCKET),
@@ -81,6 +87,7 @@ pub enum Failure {
 
 /// The server's reply to `message`.
 pub fn request(message: Value, path: Option<&Path>, timeout: Duration) -> Result<Value, Failure> {
+    let wire = wire_version(&message);
     let path = path.map(Path::to_path_buf).unwrap_or_else(socket_path);
     if !path.exists() {
         return Err(Failure::NoServer);
@@ -100,7 +107,7 @@ pub fn request(message: Value, path: Option<&Path>, timeout: Duration) -> Result
         Value::Object(map) => map,
         _ => Map::new(),
     };
-    message.insert("version".into(), Value::from(VERSION));
+    message.insert("version".into(), Value::from(wire));
     let why = |error: std::io::Error| {
         Failure::Broken(match error.kind() {
             ErrorKind::WouldBlock | ErrorKind::TimedOut => {
@@ -126,6 +133,7 @@ pub fn request(message: Value, path: Option<&Path>, timeout: Duration) -> Result
 /// The reply of the server listening at `address` (host:port) to `message`, sent with
 /// `token`; Err says why there is none, for the user.
 pub fn request_remote(address: &str, token: &str, message: Value, timeout: Duration) -> Result<Value, String> {
+    let wire = wire_version(&message);
     let targets = address.to_socket_addrs().map_err(|e| format!("cannot resolve {address}: {e}"))?;
     let mut last = format!("{address} resolves to no address");
     let mut stream = None;
@@ -145,7 +153,7 @@ pub fn request_remote(address: &str, token: &str, message: Value, timeout: Durat
         Value::Object(map) => map,
         _ => Map::new(),
     };
-    message.insert("version".into(), Value::from(VERSION));
+    message.insert("version".into(), Value::from(wire));
     message.insert("token".into(), Value::from(token));
     send(&mut stream, &Value::Object(message)).map_err(|e| format!("cannot send to {address}: {e}"))?;
     receive(&mut stream, None).map_err(|e| format!("no answer from {address}: {e}"))
@@ -440,7 +448,7 @@ fn handle(stream: &mut (impl Read + Write), respond: &mut dyn FnMut(&Value) -> V
         "stop" if token.is_some() => (error_reply("lxask: the server cannot be stopped over the network".into(), 2), true),
         "stop" => (json!({"stopped": true}), false),
         "ping" => (json!({"version": VERSION}), true),
-        _ if message.get("version").and_then(Value::as_str) != Some(VERSION) => (json!({"stale": VERSION}), true),
+        _ if message.get("version").and_then(Value::as_str) != Some(wire_version(&message)) => (json!({"stale": VERSION}), true),
         _ => {
             // one bad question must not take the server down
             let reply = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| respond(&message)))

@@ -10,7 +10,7 @@ __lxask_widget() {
     local request="$READLINE_LINE" command
     [[ -n "${request//[[:space:]]/}" ]] || return
     printf '\033[2mlxask: %s\033[0m\n' "$request" >&2
-    command=$(lxask --command-only -- "$request")
+    command=$(lxask --widget -- "$request")
     if [[ -n "$command" ]]; then
         READLINE_LINE=$command
         READLINE_POINT=${#READLINE_LINE}
@@ -26,7 +26,7 @@ __lxask_widget() {
     [[ -n ${request//[[:space:]]/} ]] || return
     zle -I
     print -ru2 -- $'\e[2mlxask: '"$request"$'\e[0m'
-    command=$(lxask --command-only -- "$request")
+    command=$(lxask --widget -- "$request")
     if [[ -n $command ]]; then
         BUFFER=$command
         CURSOR=${#BUFFER}
@@ -43,7 +43,7 @@ function __lxask_widget
     set -l request (commandline | string collect)
     string trim -- "$request" | string length -q; or return
     printf '\n\033[2mlxask: %s\033[0m\n' "$request" >&2
-    set -l command (lxask --command-only -- "$request" | string collect)
+    set -l command (lxask --widget -- "$request" | string collect)
     if test -n "$command"
         commandline --replace -- "$command"
         commandline --cursor -- (string length -- "$command")
