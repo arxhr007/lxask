@@ -47,7 +47,11 @@ jobs:
         with:
           workspaces: rust
       - name: Tools for llama.cpp
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends cmake libclang-dev
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends cmake libclang-dev fish zsh python3-pexpect python3-pytest
+      - name: Explain the current command in Bash, Zsh and fish
+        run: |
+          cargo build --locked --release --manifest-path rust/Cargo.toml -p lxask
+          LXASK_TEST_BINARY="$PWD/rust/target/release/lxask" /usr/bin/python3 -m pytest -q tests/test_prompt_explain.py
       - name: Program tests
         run: cargo test --release --manifest-path rust/Cargo.toml -p lxask
       - name: Exercise terminal sessions and Ctrl+G in real shells

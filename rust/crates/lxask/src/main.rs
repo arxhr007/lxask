@@ -55,7 +55,8 @@ options:
                      command with an unverified: or a warning: comes commented out (# )
   --shell-init SHELL print a key binding for bash, zsh or fish: type a request, press Ctrl+G, and
                      the line becomes the command (eval \"$(lxask --shell-init bash)\";
-                     fish: lxask --shell-init fish | source)
+                     fish: lxask --shell-init fish | source). Ctrl+X then Ctrl+G explains
+                     the command currently being edited.
   --show-context     print the retrieved notes to stderr
   --no-retry         keep the first answer even when the checks object to it (faster)
   --no-verify        skip the model's second look at whether an answer does what was asked
