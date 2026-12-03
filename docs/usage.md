@@ -44,7 +44,7 @@ Common `unverified` lines:
 | `foo: not a known Linux command` | no manual or tldr page knows the program |
 | `pbcopy: not a Linux command` | a macOS or BSD command |
 | `the request says '.log'; the command does not have it` | a detail you named is missing |
-| `the request says without lsof; the command uses it` | it used a program you ruled out |
+| `the request says without lsof; the command uses it` | lxask withheld the command because it used a program you ruled out |
 | `the second look judges this answer wrong: ...` | the model, asked again with the documentation, doubts the answer does what you asked |
 
 lxask has already tried up to three answers before showing one with such a line —
