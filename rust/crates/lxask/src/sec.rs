@@ -11,7 +11,7 @@ use std::sync::OnceLock;
 use lxask_core::answer::{self, Step};
 use lxask_core::prompt::{Doc, Message};
 use lxask_core::retrieve::{Embed, Retriever, N_COMMANDS, OTHER_EXAMPLES, TOP_EXAMPLES};
-use lxask_core::validate::{load_catalog, Catalog};
+use lxask_core::validate::{load_catalog, uses, Catalog};
 use lxask_core::Error;
 use lxask_llm::{Embedder, Llm};
 use lxask_sec::catalogue::{Catalogue, Tool};
@@ -537,7 +537,7 @@ impl SecState {
                 Some(r) if rag => r.search(task, N_COMMANDS, TOP_EXAMPLES, OTHER_EXAMPLES)?,
                 _ => Vec::new(),
             };
-            annotate(&mut found, environment);
+            annotate(&mut found, environment, &self.catalogue);
             Ok(found)
         };
         answer::answer(
@@ -654,64 +654,104 @@ impl SecServer {
     }
 }
 
-/// Tell the model which tools this machine has: an environment note first, and a
-/// not-installed mark on examples of tools that are missing.
-fn annotate(docs: &mut Vec<Doc>, environment: &Environment) {
+/// Tell the model what tools the retrieved documentation needs before it chooses one.
+/// Availability belongs next to the documentation, not only after the command is made.
+fn annotate(docs: &mut Vec<Doc>, environment: &Environment, catalogue: &Catalogue) {
     let installed = environment.installed_tools();
     let mut summary = format!("This machine: {} {}, {}. Security tools installed: ", environment.distro, environment.arch, environment.family);
     summary.push_str(&if installed.is_empty() { "none of the catalogue".to_string() } else { installed.join(", ") });
-    docs.insert(0, Doc { cmd: "environment".to_string(), title: "this machine".to_string(), body: summary, source: "note".to_string(), score: 0.0 });
+    docs.insert(0, Doc { cmd: "environment".to_string(), title: "this machine".to_string(), body: summary, source: "tldr".to_string(), score: 0.0 });
+
+    let mut relevant: Vec<&Tool> = Vec::new();
+    for doc in docs.iter_mut().skip(1) {
+        let Some(tool) = catalogue.by_binary(&doc.cmd) else { continue };
+        if !relevant.iter().any(|candidate| candidate.binary == tool.binary) {
+            relevant.push(tool);
+        }
+        doc.body.push_str(&format!("\nTool availability: {}", tool_status(tool, environment)));
+    }
+    if !relevant.is_empty() {
+        let details: Vec<String> = relevant.iter().take(3).map(|tool| tool_status(tool, environment)).collect();
+        docs.insert(1, Doc {
+            cmd: "tool preflight".to_string(),
+            title: "choose an available tool first".to_string(),
+            body: format!(
+                "Prefer an installed tool that fully meets the task. A missing tool is a prerequisite, not an installed equivalent. Relevant retrieved tools: {}",
+                details.join("; ")
+            ),
+            source: "tldr".to_string(),
+            score: 0.0,
+        });
+    }
 }
 
-/// Which catalogue tools a generated command line uses.
-fn tools_in<'a>(command: &str, catalogue: &'a Catalogue) -> Vec<&'a Tool> {
-    let mut used = Vec::new();
-    for tool in catalogue.tools.iter() {
-        let binary = &tool.binary;
-        let start = command.starts_with(&format!("{binary} ")) || command == binary.as_str();
-        let piped = command.contains(&format!("| {binary} ")) || command.contains(&format!("|{binary} "))
-            || command.contains(&format!("&& {binary} ")) || command.contains(&format!("&&{binary} "))
-            || command.contains(&format!("; {binary} ")) || command.contains(&format!(" sudo {binary} "))
-            || command.starts_with(&format!("sudo {binary} "));
-        if start || piped {
-            if !used.iter().any(|t: &&Tool| t.binary == tool.binary) {
-                used.push(tool);
-            }
-        }
+/// A concise, factual availability line used in both retrieval context and output.
+fn tool_status(tool: &Tool, environment: &Environment) -> String {
+    if environment.is_installed(&tool.binary) {
+        format!("{}: installed", tool.binary)
+    } else if let Some(hint) = environment.install_hint(tool) {
+        format!("{}: not installed — install with: {hint}", tool.binary)
+    } else {
+        format!("{}: not installed — no package name known for this distribution", tool.binary)
     }
-    used
+}
+
+/// Which catalogue tools a generated command line uses, through the same shell parser
+/// used for validation. That handles sudo, pipes, shell snippets and wrappers correctly.
+fn tools_in<'a>(command: &str, catalogue: &'a Catalogue, catalog: Option<&Catalog>) -> Vec<&'a Tool> {
+    let programs: Vec<String> = catalog
+        .and_then(|catalog| uses(command, catalog).ok())
+        .map(|found| found.into_iter().map(|used| used.program).collect())
+        .unwrap_or_else(|| command.split_whitespace().map(str::to_string).collect());
+    programs.iter().filter_map(|program| catalogue.by_binary(program)).fold(Vec::new(), |mut found, tool| {
+        if !found.iter().any(|candidate: &&Tool| candidate.binary == tool.binary) {
+            found.push(tool);
+        }
+        found
+    })
 }
 
 fn intrusive(tool: &Tool) -> bool {
     lxask_sec::catalogue::Catalogue::intrusive_categories().contains(&tool.category.as_str())
 }
 
-/// The install and authorization notes an answer carries, for the catalogue tools it uses.
-fn answer_notes(steps: &[Step], state: &SecState) -> Vec<String> {
+/// The requirements and authorization notes an answer carries for the selected tools.
+fn answer_notes(steps: &[Step], state: &SecState) -> (Vec<String>, Vec<String>) {
+    let mut requirements = Vec::new();
     let mut notes = Vec::new();
     for step in steps {
-        for tool in tools_in(&step.command, &state.catalogue) {
-            if !state.environment.is_installed(&tool.binary) {
-                if let Some(hint) = state.environment.install_hint(tool) {
-                    notes.push(format!("{} is not installed here — install it with: {hint}", tool.binary));
-                }
+        for tool in tools_in(&step.command, &state.catalogue, state.catalog.as_ref()) {
+            let mut requirement = tool_status(tool, &state.environment);
+            if !tool.dependencies.is_empty() {
+                requirement.push_str(&format!("; dependencies: {}", tool.dependencies.join(", ")));
             }
+            requirements.push(requirement);
             if intrusive(tool) {
                 notes.push("only run this against systems you own or are authorized to test".to_string());
             }
         }
+        if state.catalog.as_ref().and_then(|catalog| uses(&step.command, catalog).ok()).is_some_and(|found| found.iter().any(|used| used.program == "sudo")) {
+            requirements.push("privilege: this command uses sudo".to_string());
+        }
     }
+    requirements.dedup();
     notes.dedup();
-    notes
+    (requirements, notes)
 }
 
 /// (stdout, stderr) as the CLI would print them: with command_only the command line is
 /// stdout and every note goes to stderr; otherwise the rendered answer carries them.
 fn render_answer(steps: &[Step], question: &str, state: &SecState, command_only: bool, explain: bool) -> (String, String) {
-    let notes = answer_notes(steps, state);
+    let (requirements, notes) = answer_notes(steps, state);
     if command_only {
         let (line, command_notes) = answer::render_command_line(steps, question);
         let mut stderr = command_notes;
+        for requirement in &requirements {
+            if !stderr.is_empty() {
+                stderr.push('\n');
+            }
+            stderr.push_str(&format!("requirement: {requirement}"));
+        }
         for note in &notes {
             if !stderr.is_empty() {
                 stderr.push('\n');
@@ -721,6 +761,12 @@ fn render_answer(steps: &[Step], question: &str, state: &SecState, command_only:
         (line, stderr)
     } else {
         let mut out = answer::render(steps, explain, Some(question));
+        if !requirements.is_empty() {
+            out.push_str("\nrequirements:");
+            for requirement in &requirements {
+                out.push_str(&format!("\n  {requirement}"));
+            }
+        }
         for note in &notes {
             out.push_str(&format!("\nnote: {note}"));
         }
@@ -836,6 +882,8 @@ fn args_model() -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use lxask_core::validate::build_catalog;
+    use std::collections::HashMap;
 
     fn test_catalogue() -> &'static Catalogue {
         static CATALOGUE: OnceLock<Catalogue> = OnceLock::new();
@@ -875,13 +923,46 @@ mod tests {
     }
 
     #[test]
-    fn tools_in_finds_piped_and_plain_uses() {
+    fn tools_in_uses_the_command_parser_for_wrappers_and_pipes() {
         let catalogue = test_catalogue();
-        let tools = tools_in("nmap -sV 10.0.0.5", catalogue);
+        let catalog = build_catalog(["sudo", "nmap", "subfinder", "httpx", "sh"], [], [], []);
+        let tools = tools_in("sudo -E nmap -sV 10.0.0.5", catalogue, Some(&catalog));
         assert!(tools.iter().any(|t| t.binary == "nmap"));
-        let tools = tools_in("subfinder -d x -silent | httpx -silent", catalogue);
+        let tools = tools_in("subfinder -d x -silent | httpx -silent", catalogue, Some(&catalog));
         assert!(tools.iter().any(|t| t.binary == "httpx"));
-        assert!(tools_in("cat file.txt", catalogue).iter().all(|t| t.binary != "nmap"));
+        assert!(tools_in("sh -c 'nmap -sV 10.0.0.5'", catalogue, Some(&catalog)).iter().any(|t| t.binary == "nmap"));
+        assert!(tools_in("cat file.txt", catalogue, Some(&catalog)).iter().all(|t| t.binary != "nmap"));
+    }
+
+    #[test]
+    fn selected_tool_requirements_report_availability_dependencies_and_sudo() {
+        let catalogue = test_catalogue().clone();
+        let catalog = build_catalog(["sudo", "nmap"], [], [], []);
+        let environment = Environment {
+            distro: "ubuntu".to_string(), family: "debian".to_string(), arch: "x86_64",
+            installed: HashMap::from([(String::from("nmap"), false)]),
+        };
+        let state = SecState { retriever: None, catalog: Some(catalog), environment, catalogue };
+        let (requirements, notes) = answer_notes(&[Step { command: "sudo nmap -sV 127.0.0.1".to_string(), ..Step::default() }], &state);
+        assert!(requirements.iter().any(|line| line.contains("nmap: not installed") && line.contains("sudo apt install nmap")));
+        assert!(requirements.iter().any(|line| line == "privilege: this command uses sudo"));
+        assert!(!notes.is_empty());
+    }
+
+    #[test]
+    fn retrieved_tool_docs_carry_preflight_availability() {
+        let catalogue = test_catalogue();
+        let environment = Environment {
+            distro: "ubuntu".to_string(), family: "debian".to_string(), arch: "x86_64",
+            installed: HashMap::from([(String::from("nmap"), false)]),
+        };
+        let mut docs = vec![Doc {
+            cmd: "nmap".to_string(), title: "scan a host".to_string(), body: "nmap -sV HOST".to_string(),
+            source: "tldr".to_string(), score: 0.0,
+        }];
+        annotate(&mut docs, &environment, catalogue);
+        assert!(docs.iter().any(|doc| doc.cmd == "tool preflight" && doc.body.contains("nmap: not installed")));
+        assert!(docs.iter().any(|doc| doc.cmd == "nmap" && doc.body.contains("Tool availability: nmap: not installed")));
     }
 
     #[test]

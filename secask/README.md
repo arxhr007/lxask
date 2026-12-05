@@ -26,9 +26,11 @@ lxask sec --list-tools --category forensics
   is installed, falling back to the base model otherwise. Retrieval, validation,
   constraint checking and explanation are the same machinery lxask uses, running against
   the secask index — never the lxask docs index, and the two never mix.
-- Environment awareness: the distribution and the tools on PATH are detected at answer
-  time. Commands for missing tools come with the install command for your distribution;
-  there is no guessing.
+- Tool preflight: the distribution and tools on PATH are detected before generation.
+  Retrieved tool documentation says whether each relevant tool is available, so the
+  model can choose a suitable installed tool. A selected missing tool appears in a
+  `requirements:` block with the install command for your distribution; SecAsk never
+  installs or runs it.
 
 Safety: commands are printed, never executed. Tools in intrusive categories (scanning,
 password attacks, exploitation, wireless) come with an authorization reminder. Test only
