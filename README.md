@@ -150,6 +150,11 @@ $ lxask sec --tool hashcat
 
 The full list: [docs/secask-tools.md](docs/secask-tools.md). See [secask/README.md](secask/README.md) for how it works and how the catalogue is written.
 
+SecAsk checks the tools on your PATH before answering and gives that availability to the
+model with the retrieved tool documentation. If its command needs a missing catalogue
+tool, the answer names that requirement and the package command for your distribution.
+It never installs or runs a tool.
+
 ## How good is it
 
 On questions it was never trained on, lxask picks the right tool for **96-99%** of

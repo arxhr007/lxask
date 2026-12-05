@@ -82,7 +82,7 @@ def test_bare_command_shows_welcome_for_each_profile(tmp_path, cli):
     assert full.returncode == 0
     for text in (
         "| |_  ____ _ ___| | __",
-        "lxask 1.5.17",
+        "lxask 1.5.18",
         "Developer: arxhr007",
         "Private · offline · never runs commands",
         "Full install: ~1.1 GB disk · ~1.3 GB RAM while loaded",
