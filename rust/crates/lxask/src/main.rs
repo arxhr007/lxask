@@ -25,6 +25,13 @@ use lxask_core::validate::Catalog;
 use lxask_core::Error;
 use lxask_llm::{Embedder, Llm};
 
+const WELCOME_LOGO: &str = r#" _               _
+| |             | |
+| |_  ____ _ ___| | __
+| \ \/ / _` / __| |/ /
+| |>  < (_| \__ \   <
+|_/_/\_\__,_|___/_|\_\"#;
+
 const USAGE: &str = "usage: lxask [-h] [--about] [--explain COMMAND ...] [--bad] [--share [N]] [--shell-init SHELL] [--model MODEL] [--index INDEX] \
 [--no-rag] [--no-explain] [--command-only] [--show-context] [--no-retry] [--no-verify] [--threads THREADS] [--serve] [--listen HOST:PORT] \
 [--idle MINUTES] [--stop] [--upgrade] [--doctor] [--refine] [--version] [question ...]";
@@ -122,6 +129,26 @@ struct Args {
 fn usage_error(message: &str) -> ExitCode {
     eprintln!("{USAGE}\nlxask: error: {message}");
     ExitCode::from(2)
+}
+
+/// The fast, local landing screen for a bare `lxask` invocation.
+fn welcome() -> String {
+    let profile = if config::explain_only() { "explain-only" } else { "full" };
+    format!(
+        "{WELCOME_LOGO}\n\n\
+         lxask {}\n\
+         Developer: arxhr007\n\n\
+         Private · offline · never runs commands\n\
+         Full install: ~1.1 GB disk · ~1.3 GB RAM while loaded\n\
+         Profile: {profile}\n\n\
+         Quick start\n\
+           lxask \"find files bigger than 1GB\"\n\
+           lxask --explain \"tar -xzvf logs.tar.gz\"\n\
+           lxask --refine \"only .log files\"\n\
+           lxask --doctor\n\
+           lxask --help",
+        server::VERSION
+    )
 }
 
 enum Parsed {
@@ -291,7 +318,8 @@ fn main() -> ExitCode {
         return ExitCode::from(update::upgrade());
     }
     if question.is_empty() && !args.serve {
-        return usage_error("say what you want to do, e.g. lxask \"show disk usage of each folder\"");
+        println!("{}", welcome());
+        return ExitCode::SUCCESS;
     }
     if args.listen.is_some() && !args.serve {
         return usage_error("--listen goes with --serve, e.g. lxask --serve --listen 0.0.0.0:7871");

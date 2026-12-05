@@ -75,3 +75,28 @@ def test_doctor_redacts_tokens_and_upgrade_keeps_profile(tmp_path, cli):
     curl.chmod(0o755)
     upgraded = cli("--upgrade", PATH=str(tmp_path) + os.pathsep + os.environ["PATH"])
     assert upgraded.returncode == 0 and upgraded.stdout.strip() == "--explain-only"
+
+
+def test_bare_command_shows_welcome_for_each_profile(tmp_path, cli):
+    full = cli()
+    assert full.returncode == 0
+    for text in (
+        "| |_  ____ _ ___| | __",
+        "lxask 1.5.17",
+        "Developer: arxhr007",
+        "Private · offline · never runs commands",
+        "Full install: ~1.1 GB disk · ~1.3 GB RAM while loaded",
+        "Profile: full",
+        'lxask \"find files bigger than 1GB\"',
+        "lxask --explain",
+        "lxask --refine",
+        "lxask --doctor",
+        "lxask --help",
+    ):
+        assert text in full.stdout
+    assert not full.stderr
+
+    (tmp_path / "install-profile").write_text("explain-only\n")
+    explain_only = cli()
+    assert explain_only.returncode == 0
+    assert "Profile: explain-only" in explain_only.stdout

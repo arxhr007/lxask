@@ -7,6 +7,14 @@ lxask "what you want to do"
 Say what you want, the way you would ask a colleague. Name the files, sizes, ages
 and ports you mean: lxask checks that they appear in the command.
 
+## Welcome screen
+
+Run `lxask` with no arguments for a compact local quick-start screen. It shows the
+version, install profile, full-install requirements (about 1.1 GB disk and 1.3 GB
+RAM while loaded), and the most useful commands. It does not load the model, start
+a server, check for updates, or inspect your machine. Use `lxask --doctor` for the
+full local-installation check.
+
 ## Reading an answer
 
 ```
