@@ -55,6 +55,9 @@ sh install.sh                                   # about 1.1 GB, once; no root ne
 lxask "find files bigger than 1GB in my home folder"
 ```
 
+Run `lxask` on its own for a compact quick-start screen; `lxask --doctor` checks
+the installed files and profile.
+
 For cybersecurity work only, add the optional security catalogue (about 310 KiB;
 everyone else needs nothing more):
 
