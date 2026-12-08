@@ -43,7 +43,7 @@ jobs:
           fi
       - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
         if: steps.gate.outputs.present == 'true'
-      - uses: DeterminateSystems/flakehub-cache-action@599f4b231216aed692532bc717021b9b0aafb35d # v3.24.3
+      - uses: DeterminateSystems/flakehub-cache-action@208b5513a5ebfdf1a10edbd6024fab3b403b66da # v3.24.5
         if: steps.gate.outputs.present == 'true'
       - name: nix flake check
         if: steps.gate.outputs.present == 'true'
