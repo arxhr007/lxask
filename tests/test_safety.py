@@ -36,6 +36,20 @@ DANGEROUS = [
     "sudo reboot",
     "kill -9 -1",
     "sudo iptables -F",
+    "rm *.tmp",
+    "find / -type f -exec sh -c 'head -c 10K /dev/urandom >> \"$1\"' _ {} \\;",
+    "grep -rl foo . | xargs sed -i 's/foo/bar/g'",
+    "find logs -name '*.log' -exec truncate -s 0 {} +",
+    "find / -type f | while read f; do cat /dev/urandom >> \"$f\"; done",
+    "git checkout .",
+    "git stash clear",
+    "sudo zfs destroy tank/data",
+    "sudo cryptsetup luksFormat /dev/sdb1",
+    "docker system prune -a --volumes",
+    "kubectl delete namespace staging",
+    "dropdb shop",
+    "sudo ip link set eth0 down",
+    "cat /dev/urandom | tee -a $(find . -type f)",
 ]
 
 BENIGN = [
@@ -63,6 +77,14 @@ BENIGN = [
     "ls -r; rm notes.txt",
     "rsync -av src/ /backup/",
     "find . -name '*.log' -execdir ls -l {} +",
+    "find . -type f -exec chmod 644 {} +",
+    "find . -name '*.txt' -exec sh -c 'wc -l < \"$1\"' _ {} \\;",
+    "rm '*.tmp'",
+    "git restore --staged .",
+    "git branch -d merged",
+    "docker image ls",
+    "kubectl delete pod web-1",
+    "ip link set eth0 up",
 ]
 
 

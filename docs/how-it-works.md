@@ -150,9 +150,22 @@ printed.
 
 ## 6. Warn
 
-Commands that delete, overwrite or reformat (`rm -r`, `find -delete`, `dd` to a
-device, `mkfs`, `shred`, `git reset --hard`) carry a `warning:` saying what kind of
-command it is. The
+Commands that delete, overwrite or reformat carry a `warning:` saying what kind of
+command it is:
+
+- deleting: `rm -r`, `rm` with a wildcard, `find -delete`, `xargs rm`, `rsync --delete`
+- rewriting every file a `find`, `xargs` or loop is given: `-exec sed -i`, `truncate`,
+  `sh -c '... >> "$1"'`, `tee -a $(find ...)`
+- disks and volumes: `dd` to a device, `mkfs`, `shred`, `wipefs`, `cryptsetup luksFormat`,
+  `zfs destroy`, `lvremove`
+- uncommitted or pushed work: `git reset --hard`, `git checkout .`, `git stash clear`,
+  `git push --force`
+- data elsewhere: `docker system prune`, `docker volume rm`, `kubectl delete --all`,
+  `dropdb`, `DROP TABLE`
+- losing access: `iptables -F`, `ufw reset`, `ip link set ... down`, shutting down
+
+On the prompt (Ctrl+G), a command with a warning is shown above the prompt instead of
+replacing what you typed, and `--command-only` prints it commented out. The
 warning does not say whether the command's filter is right; you check that.
 
 ## Where the model came from
