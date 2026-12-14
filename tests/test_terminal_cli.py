@@ -8,6 +8,10 @@ from pathlib import Path
 
 import pytest
 
+# the version the program is built as, so a release does not have to edit this file
+VERSION = next(line.split('"')[1] for line in (Path(__file__).parents[1] / "rust/Cargo.toml").read_text().splitlines()
+               if line.startswith("version = "))
+
 
 @pytest.fixture
 def cli(tmp_path):
@@ -82,7 +86,7 @@ def test_bare_command_shows_welcome_for_each_profile(tmp_path, cli):
     assert full.returncode == 0
     for text in (
         "| |_  ____ _ ___| | __",
-        "lxask 1.5.18",
+        f"lxask {VERSION}",
         "Developer: arxhr007",
         "Private · offline · never runs commands",
         "Full install: ~1.1 GB disk · ~1.3 GB RAM while loaded",
