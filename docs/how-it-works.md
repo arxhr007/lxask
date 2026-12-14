@@ -164,8 +164,8 @@ command it is:
   `dropdb`, `DROP TABLE`
 - losing access: `iptables -F`, `ufw reset`, `ip link set ... down`, shutting down
 
-On the prompt (Ctrl+G), a command with a warning is shown above the prompt instead of
-replacing what you typed, and `--command-only` prints it commented out. The
+On the prompt (Ctrl+G), the command still replaces what you typed, with the warning
+printed above it; `--command-only` prints it commented out. The
 warning does not say whether the command's filter is right; you check that.
 
 ## Where the model came from

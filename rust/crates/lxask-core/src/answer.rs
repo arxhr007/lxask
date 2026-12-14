@@ -449,11 +449,31 @@ pub fn render_command_line(steps: &[Step], question: &str) -> (String, String) {
     (line, notes.join("\n"))
 }
 
-/// Only a single, clean, one-line command belongs in the editable shell buffer.
+/// The Ctrl+G widget: a single one-line command goes into the editable shell buffer,
+/// also one with a warning, whose warnings are printed above the prompt (nothing runs
+/// until Enter). Anything unverified, several steps or several lines are shown above the
+/// prompt instead, and the buffer keeps the request.
 pub fn render_widget(steps: &[Step], question: &str) -> (String, String) {
     let (line, notes) = render_command_line(steps, question);
     if steps.len() == 1 && !line.is_empty() && !line.contains('\n') && notes.is_empty() {
-        (line, String::new())
+        return (line, String::new());
+    }
+    let only_warnings = match steps {
+        [step] => {
+            let command = step.command.trim();
+            !command.is_empty()
+                && !command.contains('\n')
+                && step.issues.is_empty()
+                && step.misses.is_empty()
+                && !step.warnings.is_empty()
+                && unhandled(question, steps).is_empty()
+        }
+        _ => false,
+    };
+    if only_warnings {
+        let step = &steps[0];
+        let warnings = step.warnings.iter().map(|reason| format!("warning: {reason}")).collect::<Vec<_>>();
+        (step.command.trim().to_string(), warnings.join("\n"))
     } else {
         (String::new(), render(steps, true, Some(question)))
     }
@@ -507,9 +527,32 @@ mod tests {
         assert!(buffer.is_empty() && display.contains("lsof -p PID"));
         let mut single = steps[0].clone();
         assert_eq!(render_widget(&[single.clone()], "list processes").0, "ps");
-        single.warnings.push("needs attention".into());
+        single.issues.push("needs attention".into());
         let (buffer, display) = render_widget(&[single], "list processes");
         assert!(buffer.is_empty() && display.contains("needs attention"));
+    }
+
+    #[test]
+    fn the_widget_fills_the_line_with_a_warned_command_but_not_an_unverified_one() {
+        let task = "delete the .tmp files here";
+        let mut warned = step(task, "rm *.tmp");
+        warned.warnings.push("deletes every file the pattern matches".into());
+        let (line, above) = render_widget(&[warned.clone()], task);
+        assert_eq!(line, "rm *.tmp");
+        assert_eq!(above, "warning: deletes every file the pattern matches");
+
+        let mut unverified = warned.clone();
+        unverified.misses.push("the request says '.tmp'; the command does not have it".into());
+        let (line, above) = render_widget(&[unverified], task);
+        assert_eq!(line, "");
+        assert!(above.contains("unverified:"), "{above}");
+
+        let second = step("then list what is left", "ls");
+        let (line, _) = render_widget(&[warned, second], "delete the .tmp files here, then list what is left");
+        assert_eq!(line, "");
+
+        let (line, above) = render_widget(&[step("count the lines in data.txt", "wc -l data.txt")], "count the lines in data.txt");
+        assert_eq!((line.as_str(), above.as_str()), ("wc -l data.txt", ""));
     }
 
     #[test]

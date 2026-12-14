@@ -19,7 +19,8 @@ def test_widget_keeps_input_for_review(tmp_path, shell):
 test "$1" = --widget && test "$2" = -- || exit 2
 case "$3" in
   clean) echo 'touch GENERATED' ;;
-  warning) echo 'warning: test' >&2 ;;
+  warning) echo 'warning: test' >&2; echo 'touch WARNED' ;;
+  unverified) echo 'unverified: test' >&2 ;;
   clarify) echo 'Which one?' >&2; exit 3 ;;
   steps) echo '2. use PID from step one' >&2 ;;
 esac
@@ -50,8 +51,10 @@ bind \\ct capture
     with pexpect.spawn(shell, args, cwd=str(tmp_path), env=env, encoding="utf-8", timeout=10) as child:
         child.sendline("source ./widget")
         child.expect_exact("READY> ")
-        for request, expected in [("clean", "touch GENERATED"), ("warning", "warning"),
-                                  ("clarify", "clarify"), ("steps", "steps")]:
+        # a command with only a warning fills the line (the warning is printed above);
+        # an unverified one, a question back or several steps keep the request
+        for request, expected in [("clean", "touch GENERATED"), ("warning", "touch WARNED"),
+                                  ("unverified", "unverified"), ("clarify", "clarify"), ("steps", "steps")]:
             child.send(request)
             child.sendcontrol("g")
             child.expect_exact("lxask: " + request)
@@ -61,3 +64,4 @@ bind \\ct capture
             child.expect_exact("SYNC-4")
             assert (tmp_path / "buffer").read_text().rstrip("\n") == expected
             assert not (tmp_path / "GENERATED").exists()
+            assert not (tmp_path / "WARNED").exists()

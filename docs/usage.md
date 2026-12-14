@@ -179,9 +179,10 @@ $ count the lines in data.txt          <- you type this, then Ctrl+G
 $ wc -l data.txt                       <- the line is now the command
 ```
 
-A clean single-line command replaces the request and waits for you to edit or run it.
-For a warning, an unverified detail, a multi-line command, or several steps, the
-widget displays the full answer above the prompt and keeps your original input.
+A single-line command replaces the request and waits for you to edit or run it. If it
+has a `warning:`, the warning is printed above the prompt: read it before you press
+Enter. For an unverified detail, a multi-line command, or several steps, the widget
+displays the full answer above the prompt and keeps your original input.
 For example, if step two needs a PID from step one, read the first result before
 choosing a value for the next command. A clarification also keeps the input.
 
