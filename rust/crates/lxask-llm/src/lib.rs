@@ -210,15 +210,44 @@ pub struct Weights {
 // examples do.
 unsafe impl Send for Weights {}
 
+/// Whether ggml's CPU backend has buffer types of its own (weight repacking, AMX), which
+/// llama.cpp copies the weights into at load. Asked of the linked ggml rather than read
+/// from GGML_CPU_REPACK at build time: llama-cpp-sys-2 does not rebuild ggml when that
+/// variable is first set, so the two can disagree in an incremental build.
+fn cpu_copies_weights() -> bool {
+    use llama_cpp_sys_2 as sys;
+    // SAFETY: lookups in ggml's static CPU backend registry. The function the registry
+    // hands out for "ggml_backend_dev_get_extra_bufts" has that type, and returns a
+    // static, null-terminated list.
+    unsafe {
+        let reg = sys::ggml_backend_cpu_reg();
+        if reg.is_null() {
+            return true;
+        }
+        let dev = sys::ggml_backend_reg_dev_get(reg, 0);
+        if dev.is_null() {
+            return true;
+        }
+        let get = sys::ggml_backend_reg_get_proc_address(reg, c"ggml_backend_dev_get_extra_bufts".as_ptr());
+        let get: sys::ggml_backend_dev_get_extra_bufts_t = std::mem::transmute(get);
+        let Some(get) = get else {
+            return false; // no buffer types of its own to offer
+        };
+        let list = get(dev);
+        !list.is_null() && !(*list).is_null()
+    }
+}
+
 /// The model at `path`, with the LoRA adapters it is given loaded for it.
 pub fn preload(path: &Path, restrict: Option<&Path>, precision: Option<&Path>, security: Option<&Path>) -> Result<Weights, Error> {
     // By default llama.cpp repacks Q4_K weights into its own buffers at load. With mmap
     // the file's pages stay resident as well, so the model is held twice: measured 2.0 GB
-    // peak with mmap against 1.4 GB without, for a 1.1 GB model file. A build with
-    // GGML_CPU_REPACK=OFF (see build.rs; the x86_64 release builds) keeps the weights as
-    // they are in the file, and there mmap is the fast way in: the weights were ready in
-    // 0.7 s instead of 3.2 s, at the same peak memory and prompt speed.
-    let params = LlamaModelParams::default().with_use_mmap(cfg!(lxask_mmap)).with_n_gpu_layers(gpu_layers());
+    // peak with mmap against 1.4 GB without, for a 1.1 GB model file. A ggml built with
+    // GGML_CPU_REPACK=OFF (the x86_64 release builds) keeps the weights as they are in
+    // the file, and there mmap is the fast way in: the weights were ready in 0.7 s
+    // instead of 3.2 s, at the same peak memory and prompt speed.
+    let mmap = !cpu_copies_weights();
+    let params = LlamaModelParams::default().with_use_mmap(mmap).with_n_gpu_layers(gpu_layers());
     let mut model = open_model(path, params)?;
     let mut load = |file: Option<&Path>| -> Result<Option<LlamaLoraAdapter>, Error> {
         file.map(|path| {

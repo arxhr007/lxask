@@ -28,17 +28,30 @@ GLIBC=2.28
 
 build() {  # build NAME TARGET CPU [extra cargo env]
     local name=$1 target=$2 cpu=$3
+    local dir=${TARGET_BASE:-$HOME/.cache/lxask-release-target}/$name
     echo "== $name ($target, $cpu)"
-    CARGO_TARGET_DIR=${TARGET_BASE:-$HOME/.cache/lxask-release-target}/$name \
+    # llama-cpp-sys-2 does not rebuild ggml when a GGML_* variable is first set, so a
+    # cached ggml built with the other GGML_CPU_REPACK is cleaned out first
+    local want=${GGML_CPU_REPACK:-ON} cache
+    for cache in "$dir/$target"/release/build/llama-cpp-sys-2-*/out/build/CMakeCache.txt; do
+        [ -f "$cache" ] || continue
+        if ! grep -qix "GGML_CPU_REPACK:BOOL=$want" "$cache"; then
+            echo "   ggml was built with another GGML_CPU_REPACK; rebuilding it"
+            cargo clean -q --release --target "$target" --target-dir "$dir" -p llama-cpp-sys-2 \
+                --manifest-path "$ROOT/rust/Cargo.toml"
+            break
+        fi
+    done
+    CARGO_TARGET_DIR=$dir \
     RUSTFLAGS="-C target-cpu=$cpu" \
         cargo zigbuild --release --manifest-path "$ROOT/rust/Cargo.toml" -p lxask --target "$target.$GLIBC"
-    cp "${TARGET_BASE:-$HOME/.cache/lxask-release-target}/$name/$target/release/lxask" "$OUT/lxask-$name"
+    cp "$dir/$target/release/lxask" "$OUT/lxask-$name"
 }
 
 # On x86_64, ggml's load-time repacking of the weights costs more than it gains for a
-# one-shot CLI: without it (and with mmap, which lxask-llm turns on to match, see its
-# build.rs) the weights are ready in 0.7 s instead of 3.2 s at the same prompt speed and
-# peak memory. ARM keeps the repacked kernels, which are faster there.
+# one-shot CLI: without it (and with mmap, which lxask-llm turns on when the linked ggml
+# does not copy the weights) the weights are ready in 0.7 s instead of 3.2 s at the same
+# prompt speed and peak memory. ARM keeps the repacked kernels, which are faster there.
 for variant in $VARIANTS; do
     case $variant in
         x86_64-v3) GGML_CPU_REPACK=OFF build x86_64-v3 x86_64-unknown-linux-gnu x86-64-v3 ;;

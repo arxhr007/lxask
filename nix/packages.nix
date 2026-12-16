@@ -42,7 +42,7 @@ let
     # the system sqlite from buildInputs instead (libsqlite3-sys honours it).
     #
     # On x86_64, ggml's load-time weight repacking is turned off, and lxask then loads
-    # the model through mmap, which is faster (see rust/crates/lxask-llm/build.rs). ARM
+    # the model through mmap, which is faster (see preload in lxask-llm). ARM
     # keeps the repacked kernels.
     env = {
       LIBSQLITE3_SYS_USE_PKG_CONFIG = "1";
