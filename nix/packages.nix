@@ -40,7 +40,16 @@ let
 
     # rusqlite enables the bundled sqlite feature; this opts back into linking
     # the system sqlite from buildInputs instead (libsqlite3-sys honours it).
-    env.LIBSQLITE3_SYS_USE_PKG_CONFIG = "1";
+    #
+    # On x86_64, ggml's load-time weight repacking is turned off, and lxask then loads
+    # the model through mmap, which is faster (see rust/crates/lxask-llm/build.rs). ARM
+    # keeps the repacked kernels.
+    env = {
+      LIBSQLITE3_SYS_USE_PKG_CONFIG = "1";
+    }
+    // lib.optionalAttrs pkgs.stdenv.hostPlatform.isx86_64 {
+      GGML_CPU_REPACK = "OFF";
+    };
 
     dontUseCmakeConfigure = true;
 

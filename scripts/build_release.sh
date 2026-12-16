@@ -35,10 +35,14 @@ build() {  # build NAME TARGET CPU [extra cargo env]
     cp "${TARGET_BASE:-$HOME/.cache/lxask-release-target}/$name/$target/release/lxask" "$OUT/lxask-$name"
 }
 
+# On x86_64, ggml's load-time repacking of the weights costs more than it gains for a
+# one-shot CLI: without it (and with mmap, which lxask-llm turns on to match, see its
+# build.rs) the weights are ready in 0.7 s instead of 3.2 s at the same prompt speed and
+# peak memory. ARM keeps the repacked kernels, which are faster there.
 for variant in $VARIANTS; do
     case $variant in
-        x86_64-v3) build x86_64-v3 x86_64-unknown-linux-gnu x86-64-v3 ;;
-        x86_64) build x86_64 x86_64-unknown-linux-gnu x86-64-v2 ;;
+        x86_64-v3) GGML_CPU_REPACK=OFF build x86_64-v3 x86_64-unknown-linux-gnu x86-64-v3 ;;
+        x86_64) GGML_CPU_REPACK=OFF build x86_64 x86_64-unknown-linux-gnu x86-64-v2 ;;
         aarch64) build aarch64 aarch64-unknown-linux-gnu generic ;;
         # llama-cpp-sys-2 pins ggml's -march to armv8-a on aarch64, whatever GGML_CPU_ARM_ARCH
         # says, so the features go in through CFLAGS as -mcpu, which zig's clang keeps
@@ -48,7 +52,7 @@ for variant in $VARIANTS; do
                 build aarch64-dotprod aarch64-unknown-linux-gnu generic ;;
         wheel)
             echo "== wheel"
-            (cd "$ROOT" && CARGO_TARGET_DIR=${TARGET_BASE:-$HOME/.cache/lxask-release-target}/wheel \
+            (cd "$ROOT" && GGML_CPU_REPACK=OFF CARGO_TARGET_DIR=${TARGET_BASE:-$HOME/.cache/lxask-release-target}/wheel \
                 maturin build --release --zig --compatibility manylinux_2_28 --target x86_64-unknown-linux-gnu --out "$OUT")
             ;;
         *) echo "unknown variant $variant" >&2; exit 2 ;;

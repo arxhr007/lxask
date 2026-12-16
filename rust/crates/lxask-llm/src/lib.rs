@@ -212,10 +212,13 @@ unsafe impl Send for Weights {}
 
 /// The model at `path`, with the LoRA adapters it is given loaded for it.
 pub fn preload(path: &Path, restrict: Option<&Path>, precision: Option<&Path>, security: Option<&Path>) -> Result<Weights, Error> {
-    // llama.cpp repacks Q4_K weights into its own buffers at load. With mmap the file's
-    // pages stay resident as well, so the model is held twice: measured 2.0 GB peak with
-    // mmap against 1.4 GB without, for a 1.1 GB model file.
-    let params = LlamaModelParams::default().with_use_mmap(false).with_n_gpu_layers(gpu_layers());
+    // By default llama.cpp repacks Q4_K weights into its own buffers at load. With mmap
+    // the file's pages stay resident as well, so the model is held twice: measured 2.0 GB
+    // peak with mmap against 1.4 GB without, for a 1.1 GB model file. A build with
+    // GGML_CPU_REPACK=OFF (see build.rs; the x86_64 release builds) keeps the weights as
+    // they are in the file, and there mmap is the fast way in: the weights were ready in
+    // 0.7 s instead of 3.2 s, at the same peak memory and prompt speed.
+    let params = LlamaModelParams::default().with_use_mmap(cfg!(lxask_mmap)).with_n_gpu_layers(gpu_layers());
     let mut model = open_model(path, params)?;
     let mut load = |file: Option<&Path>| -> Result<Option<LlamaLoraAdapter>, Error> {
         file.map(|path| {

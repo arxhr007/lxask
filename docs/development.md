@@ -36,7 +36,10 @@ uv run python scripts/build_index.py       # -> ~/.local/share/lxask/docs.sqlite
 
 The release programs are built with `scripts/build_release.sh DIR`: `cargo zigbuild`
 against glibc 2.28, llama.cpp without OpenMP and without `-march=native`, one build
-per CPU level. It needs `rustup target add aarch64-unknown-linux-gnu`, `cargo install
+per CPU level. The x86_64 ones set `GGML_CPU_REPACK=OFF`: ggml then keeps the weights as
+they are in the file instead of repacking them at load, and lxask loads them through
+mmap, which has them ready in 0.7 s instead of 3.2 s (set it for a local build too). It
+needs `rustup target add aarch64-unknown-linux-gnu`, `cargo install
 cargo-zigbuild`, `pip install ziglang maturin libclang` (bindgen needs libclang; no
 root needed). Each takes 5 to 9 minutes with two jobs. A release is then:
 

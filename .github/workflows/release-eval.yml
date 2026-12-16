@@ -18,6 +18,8 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y libclang-dev cmake
+          # as the x86_64 release builds are made (scripts/build_release.sh)
+          export GGML_CPU_REPACK=OFF
           cargo build --release --locked --manifest-path rust/Cargo.toml -p lxask
           cargo build --release --locked --manifest-path rust/Cargo.toml -p lxask-py --features pyo3/extension-module
           cp rust/target/release/lib_core.so src/lxask/_core.abi3.so
