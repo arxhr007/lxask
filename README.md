@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="docs/assets/logo.svg" width="120" alt="lxask logo">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg">
+    <img src="docs/assets/logo.svg" width="120" alt="lxask logo">
+  </picture>
 </p>
 
 <h1 align="center">lxask</h1>
