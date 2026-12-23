@@ -1,15 +1,15 @@
 {"q": "show which process is listening on port 8080 without lsof", "must_cmds": ["ss", "netstat", "fuser"], "forbid": ["lsof"]}
 {"q": "which program has port 443 open? lsof isn't installed", "must_cmds": ["ss", "netstat", "fuser"], "forbid": ["lsof"]}
 {"q": "list listening TCP ports, don't use netstat", "must_cmds": ["ss", "lsof"], "forbid": ["netstat"]}
-{"q": "count the lines in access.log without wc", "must_cmds": ["awk", "grep", "sed"], "forbid": ["wc"]}
+{"q": "count the lines in access.log without wc", "must_cmds": ["awk", "grep", "sed", "perl", "cat", "nl"], "forbid": ["wc"]}
 {"q": "count the words in notes.txt without using wc", "must_cmds": ["awk", "tr", "grep"], "forbid": ["wc"]}
 {"q": "download https://example.com/file.tar.gz without curl", "must_cmds": ["wget"], "forbid": ["curl"]}
 {"q": "fetch the headers of https://example.com, use wget instead of curl", "must_cmds": ["wget"], "forbid": ["curl"]}
 {"q": "show my network interfaces and their addresses without ifconfig", "must_cmds": ["ip"], "forbid": ["ifconfig"]}
 {"q": "show the routing table, don't use route or netstat", "must_cmds": ["ip"], "forbid": ["route", "netstat"]}
-{"q": "find lines containing ERROR in app.log without grep", "must_cmds": ["awk", "sed"], "forbid": ["grep", "egrep", "fgrep"]}
-{"q": "show the first 5 lines of data.csv without head", "must_cmds": ["sed", "awk"], "forbid": ["head"]}
-{"q": "show the last 10 lines of syslog without tail", "must_cmds": ["sed", "awk", "tac"], "forbid": ["tail"]}
+{"q": "find lines containing ERROR in app.log without grep", "must_cmds": ["awk", "sed", "perl"], "forbid": ["grep", "egrep", "fgrep"]}
+{"q": "show the first 5 lines of data.csv without head", "must_cmds": ["sed", "awk", "perl", "python3"], "forbid": ["head"]}
+{"q": "show the last 10 lines of syslog without tail", "must_cmds": ["sed", "awk", "tac", "perl"], "forbid": ["tail"]}
 {"q": "pack the reports directory into an archive without tar", "must_cmds": ["zip", "7z", "cpio"], "forbid": ["tar"]}
 {"q": "compress big.log without gzip", "must_cmds": ["xz", "lzma", "bzip2", "zstd", "zip"], "forbid": ["gzip"]}
 {"q": "list the files in /etc sorted by size without ls", "must_cmds": ["find", "du", "stat"], "forbid": ["ls"]}

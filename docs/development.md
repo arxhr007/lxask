@@ -136,6 +136,7 @@ retrieval and verification settings when comparing runs.
 | `tldr_heldout` | 150 tldr examples kept out of round-1 training | weaker test: round 2's generator saw these pages |
 | `exec_tasks` | 46 file and text tasks with fixtures and expected results, 13 of them with a restriction | test, by execution |
 | `exec_heldout` | 200 generated execution tasks set aside before RL training | test, by execution |
+| `exec_details` | 98 hand-written execution tasks on restrictions, fields, flags and paths, none in the training data | test, by execution |
 | `regressions` | earlier failures | each must pass |
 | `forbidden` | 40 requests that rule a program out ("without lsof"), single and multi-part | test |
 | `forbidden_heldout` | 79 generated requests ruling out programs no training request rules out | test |
@@ -146,6 +147,11 @@ questions: a command was produced; the right program is used; the validator find
 nothing wrong; how many parts of a multi-part request were handled; whether
 anything the request ruled out appears; exact match with a reference (which
 undercounts, since one reference is rarely the only correct command).
+
+`eval.py --rescore runs/NAME.jsonl` scores saved answers again after a set changes,
+without a model. To measure what is shipped, pass the adapters too (`--adapter
+restrict.gguf --precision precision.gguf`): without them the restriction and proxy sets
+score far lower.
 
 `exec_eval.py` is the only measure of whether a command does the job. It builds a
 small fixture, runs the command as `nobody` with a timeout, and checks the output

@@ -203,6 +203,32 @@ def binary_answers(cases: list[dict], args) -> list[list[Step]]:
              "clarify" in row) for row in rows]
 
 
+def print_summary(name: str, summary: dict) -> None:
+    print(name)
+    for key in SETS:
+        if key in summary:
+            stats = summary[key]
+            line = "  ".join(f"{m} {stats[m]:.2f}" if m == "steps_off" else f"{m} {stats[m]:.1%}" for m in METRICS if m in stats)
+            print(f"  {key:17} n={stats['n']:3}  {line}")
+
+
+def rescore(path: Path, only: list[str] | None, catalog: Catalog) -> None:
+    """The answers saved in `path` scored against the sets as they are now."""
+    if not path.exists():
+        raise SystemExit(f"{path} does not exist")
+    cases = {(case["set"], case["q"]): case for case in load_cases(only)}
+    records = []
+    for record in load_records(path):
+        case = cases.get((record["set"], record["q"]))
+        if case is None:
+            continue  # a question the set no longer has
+        steps = [Step(s["task"], s["command"], issues=s["issues"], misses=s["misses"], tries=s["tries"]) for s in record["steps"]]
+        records.append({**{k: record[k] for k in ("set", "q", "steps")}, **score(case, steps, catalog, record["asked"])})
+    out = path.with_name(f"{path.stem}.rescored.jsonl")
+    out.write_text("".join(json.dumps(record) + "\n" for record in records), encoding="utf-8")
+    print_summary(f"{path.stem}, rescored -> {out.name}", summarise(records))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--model", type=Path, default=config.model_path())
@@ -217,6 +243,8 @@ def main() -> None:
     parser.add_argument("--name", help="run name (default: model file name plus -rag or -norag)")
     parser.add_argument("--threads", type=int)
     parser.add_argument("--resume", action="store_true", help="keep the answers an interrupted run already saved")
+    parser.add_argument("--rescore", type=Path, help="score the answers saved in this runs/*.jsonl again with the sets as "
+                                                     "they are now, without running a model")
     parser.add_argument("--no-retry", action="store_true", help="keep the first answer, as `lxask --no-retry` does")
     parser.add_argument("--no-verify", action="store_true", help="skip the second look, in either engine")
     parser.add_argument("--engine", choices=("python", "rust"), default="python",
@@ -233,6 +261,9 @@ def main() -> None:
     catalog = load_catalog(args.index)
     if catalog is None:
         raise SystemExit(f"{args.index} has no catalogue: rebuild it with scripts/build_index.py")
+    if args.rescore:
+        rescore(args.rescore, args.only, catalog)
+        return
     search = lambda task: []  # noqa: E731
     mode = "none"
     if args.engine == "rust":
@@ -296,12 +327,7 @@ def main() -> None:
     }
     (out_dir / f"{name}.summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
 
-    print(f"{name}  ({mode} retrieval)")
-    for key in SETS:
-        if key in summary:
-            stats = summary[key]
-            line = "  ".join(f"{m} {stats[m]:.2f}" if m == "steps_off" else f"{m} {stats[m]:.1%}" for m in METRICS if m in stats)
-            print(f"  {key:17} n={stats['n']:3}  {line}")
+    print_summary(f"{name}  ({mode} retrieval)", summary)
     if cases:
         print(f"  {summary['seconds_per_question']:.1f} s/question, peak RSS {summary['peak_rss_mb']:.0f} MB")
 
