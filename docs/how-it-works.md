@@ -73,7 +73,8 @@ For word counts, final lines, recursive file listings and single-file removal,
 the model can see a worked example using an allowed alternative and different operands.
 If a candidate fails a check, its retry sees the command and the reason. A
 candidate that uses an excluded program is withheld even with `--no-retry`.
-If every candidate uses one, the step shows the reason and has no command.
+If every candidate uses one, [one more is written without it](#restrictions); if that
+one is not harmless either, the step shows the reason and has no command.
 
 Slips with exactly one right fix are repaired instead: `head -n 1` after `ps` (that
 is only the header) becomes `head -n 2`; `grep` on a directory gets `-r`; a bare
@@ -81,7 +82,10 @@ crontab line is installed with `crontab`; a command that always needs root gets
 `sudo`; another distribution's package listing or search becomes this machine's;
 `find -printf '%s ...'` for human-readable sizes gets `| numfmt --field=1 --to=iec`;
 `! -name '.*'` for "excluding hidden files", which still looks inside `~/.cache`,
-becomes `! -path '*/.*'`.
+becomes `! -path '*/.*'`. The small print of text commands is covered too: a pattern
+like `[0-9]+` gets `grep -E`, "in any case" gets `-i`, "exactly once" gets `uniq -u`,
+`comm` gets sorted input, "the first 5 characters" is `cut -c1-5`, a file name with spaces
+is quoted, and "in place" gets `sed -i` (never when the request says to keep the file).
 
 ### The second look
 
@@ -126,6 +130,11 @@ runs (`sudo lsof`, `xargs grep`, `find -exec rm`), not on the words ("without
 deleting" rules out nothing). Documentation notes about that program are kept out of
 the prompt.
 
+When every try still runs the program, one last answer is written with its name barred:
+where the model starts to write it, it is taken back and has to write something else. In
+a sandbox about half of those answers were right, so one is always marked `unverified:`,
+and one that needs root or carries a warning is not shown at all.
+
 Such requests, and requests about proxies, are answered with a small LoRA adapter
 (37 MB) applied on top of the model. It was trained on these requests and keeps
 restrictions much better (80% against 60%), but it is worse on everyday questions,
@@ -140,7 +149,12 @@ lifts the strict success rate from 35% to 74%.
 ### Asking back
 
 Some requests mean different commands in different contexts. For those ("add a
-proxy" with no word on where), lxask asks which one is meant instead of guessing.
+proxy" with no word on where), lxask asks which one is meant instead of guessing. A
+request that only points at something ("restart it") gets a question too.
+
+Naming the tool is enough: setting a proxy for apt, dnf, pip, npm, git, Docker, the whole
+system or this shell is answered from a short list of known commands, without the model.
+Each keeps that setting in its own place, and the model mixed them up.
 
 ## 5. Explain
 

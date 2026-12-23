@@ -11,16 +11,25 @@ are not a latency guarantee for the current release.
 | test | n | result |
 |---|---|---|
 | **command run in a sandbox does the job**, hand-written tasks | 46 | **87%** |
-| **command run in a sandbox does the job**, generated file and text tasks | 200 | **75%** |
+| **command run in a sandbox does the job**, generated file and text tasks † | 200 | **70%** |
+| command run in a sandbox does the job, fields, flags, paths and restrictions † | 98 | 80% |
 | strict execution, the shipped precision adapter | 160 | **73.8%** (baseline: 35.0%) |
 | right program, everyday questions (hand-written) | 150 | 96-99% |
-| right program, NL2Bash questions | 150 | 80% |
-| right program, tldr examples | 150 | 75% |
+| right program, NL2Bash questions † | 150 | 94% |
+| right program, tldr examples † | 150 | 77% |
 | multi-part requests: parts handled | 288 | 91-100% |
-| restriction kept ("without lsof") | 40 | 80% |
+| restriction kept ("without lsof") † | 40 | 90% |
 | restriction kept, programs never ruled out in training | 79 | 76% |
-| vague proxy request asked back, clear one answered in the right form | 24 | 79% |
+| vague proxy request asked back, clear one answered in the right form † | 24 | 96% |
 | past mistakes that must not come back | 8 | 8 of 8 |
+
+† Measured on 1.5.21 with the shipped adapters and the second look on; the other rows are
+from earlier versions. On the same questions and scoring, 1.5.20 gets 68% on the 200
+sandbox tasks (three fewer, which can be chance), 72% on the 98, 91% on NL2Bash, 73% on
+tldr, 90% on restrictions and 79% on proxies. The repairs added in 1.5.21 were written
+from misses on the 98 tasks, so that row flatters them. The NL2Bash figure was 80% before
+its lists of accepted programs were corrected (some held `-P)` for `pwd -P`, or left out
+`gunzip` beside `gzip -d`); nearly all of that rise is the scoring, not the answers.
 
 The sandbox rows are the real measure: each task builds a few files, runs
 lxask's command on them as `nobody` with no network, and checks the result. To
@@ -226,8 +235,8 @@ A small model has edges, and lxask is built around knowing where they are:
   judgement.
 - **Heavy one-liners.** Time-windowed aggregation over quoted CSV and similar are
   beyond a model this size.
-- **Vague requests.** Asking back covers proxies only; other vague requests still
-  get a guess.
+- **Vague requests.** Asking back covers proxies and requests that name nothing
+  ("restart it"); other vague requests still get a guess.
 - **Explanations.** Programs without a man page on the reference install are checked
   by name only, and their options are not explained.
 

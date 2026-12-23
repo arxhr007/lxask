@@ -162,7 +162,7 @@ It never installs or runs a tool.
 
 On questions it was never trained on, lxask picks the right tool for **96-99%** of
 everyday tasks. Run for real in a sandbox, **87%** of its commands for hand-written file
-and text tasks work as they are (75% on a harder generated set). When it misses, it is
+and text tasks work as they are (70% on a harder generated set). When it misses, it is
 usually by a detail, a flag or a field number, which is why it explains every part and
 flags what it can't confirm.
 

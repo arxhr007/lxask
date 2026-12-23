@@ -77,6 +77,9 @@ where
     'py: 'a,
 {
     move |messages: &[Message], attempt: usize| {
+        if attempt == answer::STEERED {
+            return Ok(None); // llama-cpp-python has no step back from a ruled-out program
+        }
         let reply = resample.call1((messages_list(py, messages)?, attempt))?;
         Ok(reply.extract::<Option<String>>()?)
     }

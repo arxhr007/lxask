@@ -180,11 +180,29 @@ pub fn unhandled(question: &str, steps: &[Step]) -> Vec<String> {
         .collect()
 }
 
+/// The attempt number `answer` gives its last try at a request that rules a program out:
+/// an answer from a model that cannot write that program's name. Whoever cannot do that
+/// answers None.
+pub const STEERED: usize = usize::MAX;
+
+/// Whether an answer written with a program barred may be shown. It is what the model
+/// would not have written by itself, and in a sandbox half of such answers were wrong, so
+/// one that can do harm stays withheld.
+fn presentable(steered: &Checked, catalog: Option<&Catalog>) -> bool {
+    !steered.command.is_empty()
+        && catalog.is_some()
+        && steered.issues.is_empty()
+        && steered.misses.is_empty()
+        && find_warnings(&steered.command).is_empty()
+        && !crate::validate::programs_run(&steered.command).iter().any(|name| matches!(name.as_str(), "sudo" | "su" | "doas" | "sudoedit"))
+}
+
 /// One step per task in the question. Without a catalogue, commands are not validated or
 /// explained. With `resample`, an answer that is missing, or that the validator or the
 /// task check objects to, gets up to RETRIES more tries, and the one with the fewest
-/// objections is kept (the first answer on a tie). Candidates that run an excluded
-/// program are withheld. With `verify`, an answer nothing
+/// objections is kept (the first answer on a tie). When all of them run an excluded
+/// program, one more is asked for with that program barred (STEERED), shown unverified if
+/// it is harmless and withheld otherwise. With `verify`, an answer nothing
 /// objected to gets a second look from the model (lxask_core::verify): a "wrong" is one
 /// more objection, retried like the others, and one still doubted is marked unverified.
 pub fn answer(
@@ -195,6 +213,9 @@ pub fn answer(
     mut resample: Option<&mut Resample>,
     mut verify: Option<&mut Chat>,
 ) -> Result<Vec<Step>, Error> {
+    if let Some(command) = crate::known::command(question) {
+        return Ok(vec![finished(Step { task: question.to_string(), command, tries: 1, ..Step::default() }, catalog)]);
+    }
     let mut steps = Vec::new();
     // "without lsof": notes on lsof would only talk the model into it
     let ruled_out = constraints::forbidden(question);
@@ -211,6 +232,11 @@ pub fn answer(
         ruled.extend(inherited);
         let mut notes = search(&task)?;
         notes.retain(|doc| !ruled.contains(&crate::retrieve::program(&doc.cmd).to_lowercase()));
+        // tldr documents git-extras (`git create-branch`) beside git, and a note on it
+        // has the model answer with a command most systems do not have
+        if let Some(catalog) = catalog {
+            notes.retain(|doc| !catalog.is_add_on(&doc.cmd) || names_page(&task, &doc.cmd));
+        }
         let mut messages = build_messages(&instruction, &notes);
         if let Some((example, command)) = alternative_example(&task, &ruled) {
             messages.splice(1..1, [
@@ -234,6 +260,16 @@ pub fn answer(
                 tries += 1;
                 if candidate.rank() < best.rank() {
                     best = candidate;
+                }
+            }
+        }
+        if best.uses_excluded {
+            if let Some(resample) = resample.as_deref_mut() {
+                let steered = checked(&task, resample(&messages, STEERED)?, catalog, question);
+                tries += 1;
+                if presentable(&steered, catalog) {
+                    best = steered;
+                    best.misses.push(format!("lxask was kept from using {} here: check that this does what you asked", ruled.join(" or ")));
                 }
             }
         }
@@ -297,24 +333,35 @@ pub fn answer(
                 format!("the second look judges this answer wrong: {doubt}")
             });
         }
-        let mut step = Step { task, command, issues, misses, notes, tries, ..Step::default() };
-        if !step.command.is_empty() {
-            step.warnings = find_warnings(&step.command);
-            if let Some(catalog) = catalog {
-                step.described = explain(&step.command, catalog);
-                if !step.issues.is_empty() {
-                    step.closest = step
-                        .notes
-                        .iter()
-                        .find(|doc| doc.source == "tldr" && !doc.body.is_empty())
-                        .map(|doc| doc.body.clone())
-                        .unwrap_or_default();
-                }
-            }
-        }
-        steps.push(step);
+        steps.push(finished(Step { task, command, issues, misses, notes, tries, ..Step::default() }, catalog));
     }
     Ok(steps)
+}
+
+/// Whether the task itself names what `page` documents ("create-branch", "extras").
+fn names_page(task: &str, page: &str) -> bool {
+    let task = task.to_lowercase();
+    task.contains("extras") || page.split_once(' ').is_some_and(|(_, name)| task.contains(&name.to_lowercase()))
+}
+
+/// The step with its warnings and what its command's parts are documented to do.
+fn finished(mut step: Step, catalog: Option<&Catalog>) -> Step {
+    if step.command.is_empty() {
+        return step;
+    }
+    step.warnings = find_warnings(&step.command);
+    if let Some(catalog) = catalog {
+        step.described = explain(&step.command, catalog);
+        if !step.issues.is_empty() {
+            step.closest = step
+                .notes
+                .iter()
+                .find(|doc| doc.source == "tldr" && !doc.body.is_empty())
+                .map(|doc| doc.body.clone())
+                .unwrap_or_default();
+        }
+    }
+    step
 }
 
 /// A command someone already has, checked and described the way an answer is
@@ -679,6 +726,27 @@ mod tests {
     }
 
     #[test]
+    fn a_barred_answer_is_shown_marked_and_only_when_harmless() {
+        let mut catalog = Catalog::default();
+        catalog.programs.extend(["cat", "sed", "cp", "rm", "sudo"].map(String::from));
+        for (steered, shown) in [
+            (Some("sed '' story.txt"), true),
+            (Some("sudo cp story.txt /etc/motd"), false),
+            (Some("rm -rf story.txt"), false),
+            (Some("cat story.txt"), false),
+            (None, false), // a model that cannot be kept off a program
+        ] {
+            let mut retry = |_: &[Message], attempt: usize| {
+                Ok(if attempt == STEERED { steered.map(crate::prompt::format_answer) } else { Some(crate::prompt::format_answer("cat story.txt")) })
+            };
+            let steps = answer("read story.txt without cat", &mut tasks_then("cat story.txt"), &mut |_| Ok(vec![]), Some(&catalog), Some(&mut retry), None).unwrap();
+            assert_eq!(steps[0].command.is_empty(), !shown, "{steered:?}: {:?}", steps[0]);
+            assert_eq!(steps[0].misses.len(), 1);
+            assert_eq!(steps[0].misses[0].contains("kept from using cat"), shown);
+        }
+    }
+
+    #[test]
     fn excluded_commands_are_withheld_with_or_without_retries() {
         let question = "read story.txt without cat";
         for retry_enabled in [false, true] {
@@ -686,7 +754,8 @@ mod tests {
             let steps = answer(question, &mut tasks_then("cat story.txt"), &mut |_| Ok(vec![]), None,
                 if retry_enabled { Some(&mut retry) } else { None }, None).unwrap();
             let reason = "the request says without cat; the command uses it";
-            assert_eq!(steps[0].tries, if retry_enabled { 1 + RETRIES } else { 1 });
+            // with retries, the last try is the one with cat barred
+            assert_eq!(steps[0].tries, if retry_enabled { 1 + RETRIES + 1 } else { 1 });
             assert_eq!(steps[0].misses, [reason]);
             assert!(steps[0].command.is_empty());
             assert!(render(&steps, true, None).contains(reason));

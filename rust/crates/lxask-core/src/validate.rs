@@ -409,6 +409,13 @@ impl Catalog {
         (!subcommand.is_empty() && !self.options.contains_key(&format!("{name}-{subcommand}"))).then_some(subcommand)
     }
 
+    /// Whether a documentation page (`git create-branch`) is of an add-on: a subcommand
+    /// `unknown_subcommand` would not accept.
+    pub fn is_add_on(&self, page: &str) -> bool {
+        let words: Vec<String> = page.split_whitespace().map(String::from).collect();
+        words.len() > 1 && self.unknown_subcommand(&words[0], &words[1..]).is_some()
+    }
+
     pub fn add_subcommand(&mut self, program: &str, verb: &str) {
         self.subcommands.entry(program.to_string()).or_default().insert(verb.to_string());
     }

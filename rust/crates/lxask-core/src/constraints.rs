@@ -146,7 +146,7 @@ pub struct Miss {
 }
 
 impl Miss {
-    fn slip(detail: impl Into<String>) -> Miss {
+    pub(crate) fn slip(detail: impl Into<String>) -> Miss {
         Miss { kind: "slip", detail: detail.into() }
     }
 }
@@ -989,6 +989,7 @@ pub fn repair(command: &str, task: &str) -> String {
         command = hidden_repair(&command, task);
         command = listing_repair(&command, task);
         command = sudo_repair(&command, task);
+        command = crate::details::repair(&command, task);
         command = ruled_out_repair(&command, task);
     }
     command
@@ -1075,6 +1076,12 @@ fn same_program(ruled_out: &str, program: &str) -> bool {
         }
 }
 
+/// The program in `names` (see [`forbidden`]) that `command` runs, if any, as the command
+/// spells it. `command` may be half written: a line that does not parse yet runs nothing.
+pub fn runs_ruled_out(names: &[String], command: &str) -> Option<String> {
+    crate::validate::programs_run(command).into_iter().find(|program| names.iter().any(|name| same_program(name, program)))
+}
+
 fn ruled_out_misses(task: &str, command: &str, request: &str) -> Vec<Miss> {
     let run = crate::validate::programs_run(command);
     let mut misses = Vec::new();
@@ -1129,6 +1136,7 @@ pub fn check(task: &str, command: &str, request: &str) -> Vec<Miss> {
     }
     misses.extend(ruled_out_misses(task, command, request));
     misses.extend(slips(task, command, request));
+    misses.extend(crate::details::slips(task, command));
     misses
 }
 
@@ -1150,6 +1158,18 @@ mod tests {
         assert_eq!(misses, vec![Miss { kind: "extension", detail: "the request says '.log'; the command does not have it".into() }]);
         assert!(check("delete .log files older than 30 days in /var/log/myapp",
                       "find /var/log/myapp -name '*.log' -mtime +29 -delete", "").is_empty());
+    }
+
+    #[test]
+    fn a_ruled_out_program_is_seen_as_it_is_written() {
+        let names = vec!["grep".to_string()];
+        assert_eq!(runs_ruled_out(&names, "cat app.log | grep "), Some("grep".into()));
+        assert_eq!(runs_ruled_out(&names, "sudo egrep "), Some("egrep".into()));
+        assert_eq!(runs_ruled_out(&names, "n=$(/usr/bin/grep "), Some("grep".into()));
+        // an argument, a quoted word and an unfinished quote run nothing
+        assert_eq!(runs_ruled_out(&names, "awk '/grep/' app.log "), None);
+        assert_eq!(runs_ruled_out(&names, "man grep "), None);
+        assert_eq!(runs_ruled_out(&names, "awk '/ERROR/ {print "), None);
     }
 
     #[test]

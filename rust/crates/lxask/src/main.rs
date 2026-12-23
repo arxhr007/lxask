@@ -645,6 +645,10 @@ impl Loaded {
         let llm = &self.llm;
         let routed = lxask_core::route::adapter(question, self.catalog.as_ref());
         llm.borrow_mut().specialize(routed)?;
+        // "without grep": for the try that must not use it. "Without sudo" is left to
+        // constraints::ruled_out_repair, which takes the word away and keeps the command.
+        let ruled_out = lxask_core::constraints::forbidden(question);
+        llm.borrow_mut().rule_out(ruled_out.into_iter().filter(|name| name != "sudo").collect());
         // LXASK_TIMING: where the time went, as (calls, time) for the model and for retrieval
         let model_time = std::cell::Cell::new((0u32, std::time::Duration::ZERO));
         let search_time = std::cell::Cell::new((0u32, std::time::Duration::ZERO));
@@ -694,6 +698,7 @@ impl Loaded {
             if retry { Some(&mut resample as &mut answer::Resample) } else { None },
             if verify { Some(&mut verify_chat as &mut answer::Chat) } else { None },
         );
+        llm.borrow_mut().rule_out(Vec::new());
         let stats = llm.borrow_mut().take_stats(); // taken every time, so each answer counts its own
         if lxask_core::setting("TIMING").is_some() {
             let ((m, mt), (s, st)) = (model_time.get(), search_time.get());

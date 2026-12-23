@@ -5,7 +5,8 @@
 
 use std::sync::OnceLock;
 
-use crate::py::Re;
+use crate::py::{group_or_empty, LazyRe, Re};
+use crate::re;
 
 struct Context {
     name: &'static str,
@@ -91,8 +92,22 @@ pub fn mentions_topic(question: &str) -> bool {
     compiled().iter().any(|topic| topic.trigger.is_match(question))
 }
 
+// "restart it": the whole request is a verb and a word that points at something said
+// elsewhere. "Do that again", "undo this" and "cd here" mean something as they are.
+static POINTS_ELSEWHERE: LazyRe = re!(
+    r"^\s*(?:please\s+|can\s+you\s+|how\s+(?:do|can)\s+i\s+)?(restart|start|stop|kill|delete|remove|install|uninstall|update|upgrade|open|close|move|copy|rename|schedule|run|enable|disable|compress|extract|unzip|download|mount|unmount|fix|check|find)\s+(it|this|that|them|these|those)\s*(?:please\s*)?[.?!]*\s*$",
+    "i"
+);
+
 /// The question to ask back, or None when the request says enough to answer.
 pub fn clarification(question: &str) -> Option<String> {
+    if let Some(caps) = POINTS_ELSEWHERE.search(question) {
+        let (verb, word) = (group_or_empty(&caps, 1).to_lowercase(), group_or_empty(&caps, 2).to_lowercase());
+        return Some(format!(
+            "\"{}\" does not say what \"{word}\" is. Ask again naming it: lxask \"{verb} NAME\"",
+            question.trim()
+        ));
+    }
     for topic in compiled() {
         if !topic.trigger.is_match(question) || topic.also_clear.is_match(question) {
             continue;
@@ -138,6 +153,15 @@ mod tests {
         for line in asked.lines().skip(1) {
             let suggestion = line.split("lxask \"").nth(1).unwrap().trim_end_matches('"');
             assert_eq!(clarification(suggestion), None, "{suggestion}");
+        }
+    }
+
+    #[test]
+    fn a_word_pointing_elsewhere_is_asked_about() {
+        assert!(clarification("restart it").unwrap().contains("what \"it\" is"));
+        assert!(clarification("how do I delete them?").is_some());
+        for question in ["restart nginx", "delete this folder", "kill it with signal 9 if it is chrome", "undo that", "run this every hour"] {
+            assert_eq!(clarification(question), None, "{question}");
         }
     }
 

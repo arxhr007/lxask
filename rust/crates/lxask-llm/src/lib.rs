@@ -10,6 +10,7 @@
 //! Each model is loaded once and lives as long as the process. The chat model can carry
 //! a LoRA adapter, applied per request (`Llm::specialize`; see lxask_core::route).
 
+use std::collections::HashMap;
 use std::num::NonZeroU32;
 use std::path::Path;
 use std::sync::{Mutex, OnceLock};
@@ -22,10 +23,12 @@ use llama_cpp_2::model::params::LlamaModelParams;
 use llama_cpp_2::model::{LlamaLoraAdapter, LlamaModel};
 use llama_cpp_2::sampling::LlamaSampler;
 use llama_cpp_2::token::LlamaToken;
-use llama_cpp_2::{send_logs_to_tracing, LogOptions};
+use llama_cpp_2::{send_logs_to_tracing, LlamaStateSeqFlags, LogOptions, SeqState};
 
+use lxask_core::answer::STEERED;
+use lxask_core::constraints;
 use lxask_core::looped::{looks_looped, strip_thinking};
-use lxask_core::prompt::Message;
+use lxask_core::prompt::{command_so_far, Message};
 use lxask_core::route;
 use lxask_core::Error;
 
@@ -37,6 +40,12 @@ pub const RETRY_REPEAT_PENALTY: f32 = 1.3;
 pub const SAMPLE_TEMPERATURE: f32 = 0.7;
 const PENALTY_LAST_N: i32 = 64;
 const N_BATCH: u32 = 512;
+/// How often one reply may step back from a ruled-out program before it is left to finish
+/// (the answer's own check then withholds it).
+const MAX_STEPS_BACK: usize = 12;
+/// System turns kept computed: one per job (answer, split, second look, refine) and
+/// adapter in use, at about 3 MB each.
+const KEPT_TURNS: usize = 8;
 
 /// One thread per core: llama.cpp scales with cores, and a core's second hyperthread
 /// mostly adds contention. A machine without hyperthreads (a Raspberry Pi, most ARM
@@ -182,7 +191,31 @@ pub struct Llm {
     security_adapter: Option<LlamaLoraAdapter>,
     /// which adapter the last specialize() call applied, if one exists
     specialized: Option<route::Adapter>,
+    /// programs the command being written may not run (`rule_out`)
+    ruled_out: Vec<String>,
+    /// whether the reply being written has to keep off them
+    steering: bool,
+    /// system turns already computed, the one used last at the end
+    turns: Vec<Turn>,
+    /// the token that opens a turn, if it is one token
+    turn_start: Option<LlamaToken>,
     stats: Stats,
+}
+
+/// A system turn's keys and values. Every prompt of a job begins with the same one, and
+/// the jobs take turns, so the cache of the last prompt never has it.
+struct Turn {
+    adapter: Option<route::Adapter>,
+    tokens: Vec<LlamaToken>,
+    state: SeqState,
+}
+
+/// Where the last run of `program` as a word of its own begins in `text`.
+fn last_word(text: &str, program: &str) -> Option<usize> {
+    let word = |c: char| c.is_alphanumeric() || matches!(c, '_' | '-' | '.');
+    text.rmatch_indices(program)
+        .find(|(at, _)| !text[..*at].ends_with(word) && !text[at + program.len()..].starts_with(word))
+        .map(|(at, _)| at)
 }
 
 /// What the model did since `Llm::take_stats` was last called (for LXASK_TIMING).
@@ -272,6 +305,10 @@ impl Llm {
             .new_context(backend()?, context_params(n_ctx, n_threads.unwrap_or_else(default_threads)))
             .map_err(|e| format!("cannot create a context: {e}"))?;
         let stop = model.vocab().token_to_piece(model.vocab().eos(), true, None);
+        let turn_start = match model.vocab().tokenize(b"<|im_start|>", false, true)[..] {
+            [token] => Some(token),
+            _ => None,
+        };
         Ok(Llm {
             model,
             ctx,
@@ -282,6 +319,10 @@ impl Llm {
             precision_adapter,
             security_adapter,
             specialized: None,
+            ruled_out: Vec::new(),
+            steering: false,
+            turns: Vec::new(),
+            turn_start,
             stats: Stats::default(),
         })
     }
@@ -311,6 +352,24 @@ impl Llm {
         Ok(())
     }
 
+    /// The programs `steered` replies may not run ("without grep").
+    pub fn rule_out(&mut self, programs: Vec<String>) {
+        self.ruled_out = programs;
+    }
+
+    /// The model's best answer that runs none of the `rule_out` programs: where a reply
+    /// runs one, it steps back to where the name began and writes something else there.
+    /// None when nothing is ruled out.
+    fn steered(&mut self, messages: &[Message]) -> Result<Option<String>, Error> {
+        if self.ruled_out.is_empty() {
+            return Ok(None);
+        }
+        self.steering = true;
+        let reply = self.ask(messages);
+        self.steering = false;
+        reply
+    }
+
     pub fn take_stats(&mut self) -> Stats {
         std::mem::take(&mut self.stats)
     }
@@ -331,6 +390,45 @@ impl Llm {
         Ok(())
     }
 
+    /// How many of the prompt's tokens are its system turn (0 if another turn does not follow).
+    fn system_turn(&self, tokens: &[LlamaToken]) -> usize {
+        let Some(start) = self.turn_start else { return 0 };
+        tokens.iter().enumerate().filter(|(_, token)| **token == start).nth(1).map_or(0, |(at, _)| at)
+    }
+
+    /// Put the system turn `tokens` in the cache, if it was computed before with the
+    /// adapter now applied and the cache does not begin with it already.
+    fn recall(&mut self, tokens: &[LlamaToken]) -> Result<(), Error> {
+        if tokens.is_empty() || self.cached.starts_with(tokens) {
+            return Ok(());
+        }
+        let Some(at) = self.turns.iter().position(|turn| turn.adapter == self.specialized && turn.tokens == tokens) else {
+            return Ok(());
+        };
+        let turn = self.turns.remove(at);
+        self.ctx.clear_kv_cache();
+        self.cached.clear();
+        self.logits_live = false;
+        // a state that does not load is only a system turn computed again
+        if self.ctx.state_seq_set(&turn.state, 0).is_ok() {
+            self.cached.extend_from_slice(tokens);
+            self.turns.push(turn);
+        } else {
+            self.ctx.clear_kv_cache();
+        }
+        Ok(())
+    }
+
+    /// Keep what is in the cache, a system turn just computed. One that cannot be kept is
+    /// computed again next time.
+    fn keep_turn(&mut self) {
+        let Ok(state) = self.ctx.state_seq_get(0, LlamaStateSeqFlags::empty()) else { return };
+        if self.turns.len() == KEPT_TURNS {
+            self.turns.remove(0);
+        }
+        self.turns.push(Turn { adapter: self.specialized, tokens: self.cached.clone(), state });
+    }
+
     /// One reply to `messages`. Greedy at temperature 0, otherwise sampled with `seed`.
     pub fn chat(&mut self, messages: &[Message], max_tokens: usize, temperature: f32, repeat_penalty: f32, seed: Option<u32>)
         -> Result<String, Error> {
@@ -341,6 +439,9 @@ impl Llm {
             return Err(format!("the prompt ({} tokens) does not fit the context window ({n_ctx})", tokens.len()).into());
         }
         let max_tokens = max_tokens.min(n_ctx - tokens.len());
+
+        let system = self.system_turn(&tokens);
+        self.recall(&tokens[..system])?;
 
         // Reuse the cached prefix. A prompt cached whole is decoded again from its last
         // token, unless its logits are still the context's own.
@@ -356,7 +457,14 @@ impl Llm {
             &tokens[reuse..]
         };
         let started = std::time::Instant::now();
-        self.eval(pending)?;
+        let done = tokens.len() - pending.len();
+        if done < system {
+            self.eval(&tokens[done..system])?;
+            self.keep_turn();
+            self.eval(&tokens[system..])?;
+        } else {
+            self.eval(pending)?;
+        }
         self.stats.prompt_tokens += pending.len();
         self.stats.prompt_secs += started.elapsed().as_secs_f64();
 
@@ -379,20 +487,62 @@ impl Llm {
 
         let mut text: Vec<u8> = Vec::new();
         let mut produced = 0;
-        for generated in 0..max_tokens {
-            let token = sampler.sample(&self.ctx, -1);
-            if vocab.is_eog(token) {
+        let mut reply: Vec<LlamaToken> = Vec::new();
+        let mut starts: Vec<usize> = Vec::new(); // where each token's text begins
+        let mut barred: HashMap<usize, Vec<LlamaToken>> = HashMap::new(); // by place in the reply
+        let mut steps_back = 0;
+        while reply.len() < max_tokens {
+            let token = match barred.get(&reply.len()) {
+                None => sampler.sample(&self.ctx, -1),
+                Some(barred) => {
+                    let mut candidates = self.ctx.token_data_array_ith(-1);
+                    for candidate in candidates.data.iter_mut().filter(|c| barred.contains(&c.id())) {
+                        candidate.set_logit(f32::NEG_INFINITY);
+                    }
+                    sampler.apply(&mut candidates);
+                    let token = candidates.selected_token().ok_or("the sampler chose no token")?;
+                    sampler.accept(token);
+                    token
+                }
+            };
+            let ended = vocab.is_eog(token);
+            if !ended {
+                starts.push(text.len());
+                reply.push(token);
+                text.extend(vocab.token_to_piece(token, false, None));
+                produced += 1;
+            }
+            if steps_back < MAX_STEPS_BACK {
+                if let Some(at) = self.ruled_out_at(&text, ended) {
+                    // back to the token its name began in, which may not be written there again
+                    let place = starts.partition_point(|&start| start <= at) - 1;
+                    barred.retain(|&other, _| other <= place);
+                    barred.entry(place).or_default().push(reply[place]);
+                    text.truncate(starts[place]);
+                    reply.truncate(place);
+                    starts.truncate(place);
+                    sampler.reset();
+                    sampler.accept_many(&reply);
+                    // the logits of the token before it, computed again
+                    let kept = tokens.len() + place - 1;
+                    let before = self.cached[kept];
+                    self.ctx.clear_kv_cache_seq(None, Some(kept as u32), None)?;
+                    self.cached.truncate(kept);
+                    self.eval(&[before])?;
+                    steps_back += 1;
+                    continue;
+                }
+            }
+            if ended {
                 break;
             }
-            text.extend(vocab.token_to_piece(token, false, None));
-            produced += 1;
             if !self.stop.is_empty() {
                 if let Some(at) = text.windows(self.stop.len()).position(|w| w == self.stop.as_slice()) {
                     text.truncate(at);
                     break;
                 }
             }
-            if generated + 1 == max_tokens {
+            if reply.len() == max_tokens {
                 break; // the last token is kept but not fed back, as llama-cpp-python does
             }
             self.eval(&[token])?;
@@ -400,6 +550,21 @@ impl Llm {
         self.stats.reply_tokens += produced;
         self.stats.reply_secs += started.elapsed().as_secs_f64();
         Ok(strip_thinking(&decode_ignoring(&text)))
+    }
+
+    /// Where in the reply so far the name of a ruled-out program begins, once the name is
+    /// complete (something follows it, or the reply `ended`).
+    fn ruled_out_at(&self, text: &[u8], ended: bool) -> Option<usize> {
+        if !self.steering {
+            return None;
+        }
+        let text = std::str::from_utf8(text).ok()?; // else a character is half written
+        let command = command_so_far(text)?;
+        if !ended && !command.ends_with(|c: char| !c.is_alphanumeric() && !matches!(c, '_' | '-' | '.' | '/')) {
+            return None;
+        }
+        let program = constraints::runs_ruled_out(&self.ruled_out, command)?;
+        Some(text.len() - command.len() + last_word(command, &program)?)
     }
 
     /// `chat`, guarded against repetition loops: one retry with a stronger penalty,
@@ -415,6 +580,9 @@ impl Llm {
     /// Another, different answer: sampled instead of greedy, with a seed per attempt so
     /// that a run can be repeated exactly.
     pub fn sample(&mut self, messages: &[Message], attempt: usize) -> Result<Option<String>, Error> {
+        if attempt == STEERED {
+            return self.steered(messages);
+        }
         let reply = self.chat(messages, MAX_TOKENS, SAMPLE_TEMPERATURE, REPEAT_PENALTY, Some(attempt as u32 + 1))?;
         Ok(if looks_looped(&reply) { None } else { Some(reply) })
     }
@@ -473,6 +641,14 @@ impl Embedder {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_program_name_is_found_as_a_word() {
+        assert_eq!(last_word("ls | grep ", "grep"), Some(5));
+        assert_eq!(last_word("/usr/bin/grep x", "grep"), Some(9));
+        assert_eq!(last_word("egrep x | zgrep y", "grep"), None);
+        assert_eq!(last_word("grep a | grep b", "grep"), Some(9));
+    }
 
     #[test]
     fn hyperthreads_from_sibling_lists() {

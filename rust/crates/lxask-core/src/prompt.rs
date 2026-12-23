@@ -95,6 +95,14 @@ pub fn parse_answer(text: &str) -> String {
     }
 }
 
+/// The command of a reply still being written: what follows the opening fence, or None
+/// before it or once the block has closed.
+pub fn command_so_far(text: &str) -> Option<&str> {
+    let (_, block) = text.split_once("```")?;
+    let (_, command) = block.split_once('\n')?;
+    (!command.contains("```")).then_some(command)
+}
+
 /// The SPLIT prompt for a request.
 pub fn build_split_messages(request: &str) -> Vec<Message> {
     vec![
@@ -129,6 +137,14 @@ pub fn parse_tasks(text: &str, limit: usize) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_command_is_read_while_it_is_written() {
+        assert_eq!(command_so_far("```bas"), None);
+        assert_eq!(command_so_far("```bash\nls | gr"), Some("ls | gr"));
+        assert_eq!(command_so_far("```bash\nls\n```"), None);
+        assert_eq!(command_so_far("- find the largest file"), None);
+    }
 
     #[test]
     fn answers_round_trip() {

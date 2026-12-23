@@ -9,7 +9,7 @@ Key facts:
 - Before answering it retrieves the relevant tldr pages and the machine's own man pages, then checks every program and option in the answer against them (about 38,000 entries). Failed checks trigger a retry; anything still unconfirmed is marked `unverified:` with the reason. A second model pass (the second look) judges whether the command does what was asked, at about twice the median answer time on commands complex enough to judge; `--no-verify` skips it.
 - Understands restrictions ("without using find"), asks back instead of guessing on vague requests, and splits multi-part requests into steps.
 - Extras: `lxask --explain` breaks down a command you already have; Ctrl+G in bash, zsh or fish turns what you typed into the command; a server mode keeps the model loaded.
-- Measured accuracy (detailed in docs/accuracy.md): 87% on 46 hand-written sandboxed execution tasks, 75% on 200 generated file/text tasks, 73.8% on a strict 160-task near-miss execution set, 62% on the public NL2SH-ALFA benchmark (300 tasks).
+- Measured accuracy (detailed in docs/accuracy.md): 87% on 46 hand-written sandboxed execution tasks, 70% on 200 generated file/text tasks, 73.8% on a strict 160-task near-miss execution set, 62% on the public NL2SH-ALFA benchmark (300 tasks).
 - English only. Linux (GNU) commands, tuned and tested on Debian/Ubuntu; most answers transfer to other distributions.
 
 Install:

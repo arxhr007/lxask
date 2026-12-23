@@ -113,6 +113,13 @@ $ ss -ltnp 'sport = :8080'
 These requests, and requests about proxies, are answered with a version of the
 model trained for them ([how it works](how-it-works.md#restrictions)).
 
+If the model keeps reaching for the program you ruled out, lxask makes it write something
+else and says so:
+
+```
+unverified: lxask was kept from using sort here: check that this does what you asked
+```
+
 ## When lxask asks back
 
 A request too vague for one command gets a question instead of a guess, and exit
@@ -128,7 +135,7 @@ $ lxask "add a proxy"
   ...
 ```
 
-So far this covers proxies only.
+This covers proxies, and requests that name nothing (`lxask "restart it"`).
 
 ## Explaining a command you already have
 
