@@ -143,11 +143,11 @@ pub fn update_check() -> bool {
     setting("LXASK_UPDATE_CHECK", "update_check").as_deref().and_then(truthy).unwrap_or(true)
 }
 
-/// Whether an answer the checks found nothing wrong with gets a second look from the
-/// model before it is shown (LXASK_VERIFY or `verify = off` turns it off); on when
-/// nothing says so.
+/// Whether an answer the checks found nothing wrong with also gets a second look from the
+/// model before it is shown (LXASK_VERIFY or `verify = on`); off when nothing says so. How
+/// sure the model was while writing tells wrong answers better, and takes no time.
 pub fn verify() -> bool {
-    setting("LXASK_VERIFY", "verify").as_deref().and_then(truthy).unwrap_or(true)
+    setting("LXASK_VERIFY", "verify").as_deref().and_then(truthy).unwrap_or(false)
 }
 
 pub fn history() -> bool {

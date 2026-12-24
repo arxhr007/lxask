@@ -25,7 +25,7 @@ use llama_cpp_2::sampling::LlamaSampler;
 use llama_cpp_2::token::LlamaToken;
 use llama_cpp_2::{send_logs_to_tracing, LlamaStateSeqFlags, LogOptions, SeqState};
 
-use lxask_core::answer::STEERED;
+use lxask_core::answer::{Sure, STEERED};
 use lxask_core::constraints;
 use lxask_core::looped::{looks_looped, strip_thinking};
 use lxask_core::prompt::{command_so_far, Message};
@@ -200,6 +200,10 @@ pub struct Llm {
     /// the token that opens a turn, if it is one token
     turn_start: Option<LlamaToken>,
     stats: Stats,
+    /// how sure the model was of the last reply
+    sure: Sure,
+    /// a reply it gets less sure of than this is given up
+    limit: Sure,
 }
 
 /// A system turn's keys and values. Every prompt of a job begins with the same one, and
@@ -227,6 +231,15 @@ pub struct Stats {
     /// tokens written, and the seconds they took
     pub reply_tokens: usize,
     pub reply_secs: f64,
+}
+
+/// `sure` with one more token chosen by `logits` (as they were before the repetition penalty
+/// and the temperature).
+fn less_sure(sure: Sure, logits: &[f32], token: LlamaToken) -> Sure {
+    let top = logits.iter().copied().fold(f32::NEG_INFINITY, f32::max);
+    let sum: f32 = logits.iter().map(|&logit| (logit - top).exp()).sum();
+    let logprob = logits[token.0 as usize] - top - sum.ln();
+    Sure { least: sure.least.min(logprob.exp()), whole: sure.whole + logprob }
 }
 
 /// The chat model's weights (and adapters), loaded (the slow part) apart from its
@@ -324,6 +337,8 @@ impl Llm {
             turns: Vec::new(),
             turn_start,
             stats: Stats::default(),
+            sure: Sure::CERTAIN,
+            limit: Sure::NOT_AT_ALL,
         })
     }
 
@@ -368,6 +383,17 @@ impl Llm {
         let reply = self.ask(messages);
         self.steering = false;
         reply
+    }
+
+    /// How sure the model was of its last reply.
+    pub fn sure(&self) -> Sure {
+        self.sure
+    }
+
+    /// Give up on a reply (None) as soon as the model is less sure of it than `limit`: it
+    /// only gets less sure as the reply goes on.
+    pub fn give_up_below(&mut self, limit: Sure) {
+        self.limit = limit;
     }
 
     pub fn take_stats(&mut self) -> Stats {
@@ -491,6 +517,7 @@ impl Llm {
         let mut starts: Vec<usize> = Vec::new(); // where each token's text begins
         let mut barred: HashMap<usize, Vec<LlamaToken>> = HashMap::new(); // by place in the reply
         let mut steps_back = 0;
+        self.sure = Sure::CERTAIN;
         while reply.len() < max_tokens {
             let token = match barred.get(&reply.len()) {
                 None => sampler.sample(&self.ctx, -1),
@@ -505,6 +532,10 @@ impl Llm {
                     token
                 }
             };
+            self.sure = less_sure(self.sure, self.ctx.get_logits_ith(-1), token);
+            if self.sure.below(self.limit) {
+                break;
+            }
             let ended = vocab.is_eog(token);
             if !ended {
                 starts.push(text.len());
@@ -574,7 +605,7 @@ impl Llm {
         if looks_looped(&reply) {
             reply = self.chat(messages, MAX_TOKENS, 0.0, RETRY_REPEAT_PENALTY, None)?;
         }
-        Ok(if looks_looped(&reply) { None } else { Some(reply) })
+        Ok(if self.sure.below(self.limit) || looks_looped(&reply) { None } else { Some(reply) })
     }
 
     /// Another, different answer: sampled instead of greedy, with a seed per attempt so
@@ -584,7 +615,7 @@ impl Llm {
             return self.steered(messages);
         }
         let reply = self.chat(messages, MAX_TOKENS, SAMPLE_TEMPERATURE, REPEAT_PENALTY, Some(attempt as u32 + 1))?;
-        Ok(if looks_looped(&reply) { None } else { Some(reply) })
+        Ok(if self.sure.below(self.limit) || looks_looped(&reply) { None } else { Some(reply) })
     }
 
     /// The prompt's token ids, for comparing tokenization with other implementations.

@@ -115,12 +115,14 @@ uv run python scripts/eval_retrieval.py -v   # does retrieval surface the right 
 uv run python scripts/eval.py                # end to end, through the real pipeline
 uv run python scripts/eval.py --no-rag       # the model without retrieved notes
 uv run python scripts/eval.py --engine rust --binary lxask   # the program itself (`lxask batch`, CPU)
-uv run python scripts/eval.py --no-verify     # compare without the second look (either engine)
+uv run python scripts/eval.py --verify       # with the second look added (either engine)
 LXASK_ALLOW_EXEC=1 python scripts/exec_eval.py   # runs the commands; Colab or a container only
 ```
 
-Both evaluation engines enable the second look unless `--no-verify` is supplied;
-the choice is explicit rather than inherited from an installed `verify` setting.
+Both evaluation engines leave the second look out unless `--verify` is supplied;
+the choice is explicit rather than inherited from an installed `verify` setting. Only
+`--engine rust` drafts without the notes first, as `lxask` does; `lxask batch --no-draft`
+always reads them.
 `exec_eval.py` accepts the same switch. Generation and retries use the routed
 adapter, and verification uses the precision adapter. Use the same model, adapters,
 retrieval and verification settings when comparing runs.

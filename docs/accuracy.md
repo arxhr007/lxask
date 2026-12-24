@@ -304,3 +304,22 @@ The installed `lxask-aarch64` is built for plain ARMv8, without the dot-product
 instructions the A76 has. `lxask-aarch64-dotprod` is built for ARMv8.2 with them, and
 `install.sh` picks it where `/proc/cpuinfo` lists `asimddp`. Its speed on a real device is
 not measured yet.
+
+## Draft first
+
+Not released yet, and only partly measured: 552 of 923 test questions have been answered,
+by a build from before the quoting and date repairs. All against 1.5.21:
+
+| | 1.5.21 | draft first |
+|---|---:|---:|
+| time per answer, 32 questions, mean | 4.84 s | 3.38 s |
+| time per answer, 32 questions, median | 4.26 s | 2.46 s |
+| sandbox tasks right, first set, scored so far | 125 of 164 | 126 of 164 |
+| sandbox tasks right, second set, scored so far | 77 of 90 | 77 of 90 |
+
+So it is faster, and about as accurate as far as it has been scored. 46 sandbox answers
+that differ from 1.5.21's are not scored yet, and rare commands are not evaluated at all.
+
+The second look is off because the model's own confidence did better at finding wrong
+answers: of the 28 answers it was least sure of, 17 were wrong; of 28 the second look
+marked, 9 were.

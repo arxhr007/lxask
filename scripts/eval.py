@@ -190,7 +190,7 @@ def binary_answers(cases: list[dict], args) -> list[list[Step]]:
         questions.write_text("".join(json.dumps({"q": case["q"]}) + "\n" for case in cases), encoding="utf-8")
         command = [args.binary, "batch", "--model", str(args.model), "--index", str(args.index)]
         command += ["--no-retry"] * args.no_retry + ["--no-rag"] * args.no_rag
-        command += ["--no-verify" if args.no_verify else "--verify"]
+        command += ["--verify" if args.verify else "--no-verify"]
         command += ["--adapter", str(args.adapter)] if args.adapter else ["--no-adapter"]
         command += ["--precision", str(args.precision)] if args.precision else []
         if args.threads:
@@ -246,7 +246,7 @@ def main() -> None:
     parser.add_argument("--rescore", type=Path, help="score the answers saved in this runs/*.jsonl again with the sets as "
                                                      "they are now, without running a model")
     parser.add_argument("--no-retry", action="store_true", help="keep the first answer, as `lxask --no-retry` does")
-    parser.add_argument("--no-verify", action="store_true", help="skip the second look, in either engine")
+    parser.add_argument("--verify", action="store_true", help="add the second look, in either engine (off by default, as in lxask)")
     parser.add_argument("--engine", choices=("python", "rust"), default="python",
                         help="python: this package through llama-cpp-python (a GPU build runs on the GPU); "
                              "rust: the lxask binary, through `lxask batch` (CPU)")
@@ -300,7 +300,7 @@ def main() -> None:
             else:
                 asked = clarification(case["q"]) is not None  # the CLI asks back instead of answering
                 steps = [] if asked else llm.answer(
-                    case["q"], search, catalog, retry=not args.no_retry, verify=not args.no_verify,
+                    case["q"], search, catalog, retry=not args.no_retry, verify=args.verify,
                     adapter="restrict" if args.adapter_always else None)
             record = {
                 "set": case["set"],
@@ -319,7 +319,7 @@ def main() -> None:
         "model": args.model.name,
         "adapter": args.adapter.name if args.adapter else None,
         "engine": args.engine,
-        "verify": not args.no_verify,
+        "verify": args.verify,
         "rag": mode,
         **summarise(records),
         "seconds_per_question": elapsed / len(cases) if cases else None,

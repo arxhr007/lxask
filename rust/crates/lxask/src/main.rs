@@ -66,9 +66,8 @@ options:
                      the command currently being edited.
   --show-context     print the retrieved notes to stderr
   --no-retry         keep the first answer even when the checks object to it (faster)
-  --no-verify        skip the model's second look at whether an answer does what was asked
-                     (faster; `verify = off` in $LXASK_HOME/settings, or LXASK_VERIFY=off,
-                     turns the look off everywhere)
+  --no-verify        skip the model's second look at whether an answer does what was asked,
+                     where `verify = on` in $LXASK_HOME/settings, or LXASK_VERIFY=on, added it
   --threads THREADS  CPU threads (default: one per core)
   --serve            keep the model loaded and answer later questions quickly (holds about
                      1.4 GB of memory until stopped or idle)
@@ -275,6 +274,7 @@ fn main() -> ExitCode {
         Some("batch") => return batch(&argv[1..]),
         Some("debug-tokens") => return debug_tokens(&argv[1..]),
         Some("debug-embed") => return debug_embed(&argv[1..]),
+        Some("debug-check") => return debug_check(&argv[1..]),
         _ => {}
     }
     let mut args = match parse(&argv) {
@@ -601,6 +601,18 @@ struct Loaded {
     sec: sec::SecServer,
 }
 
+/// The model as the answer flow asks it how sure it is.
+struct Confidence<'a>(&'a RefCell<Llm>);
+
+impl answer::Confidence for Confidence<'_> {
+    fn sure(&mut self) -> answer::Sure {
+        self.0.borrow().sure()
+    }
+    fn give_up_below(&mut self, limit: answer::Sure) {
+        self.0.borrow_mut().give_up_below(limit);
+    }
+}
+
 impl Loaded {
     fn load(model: &Path, restrict: Option<PathBuf>, precision: Option<PathBuf>, index: Option<PathBuf>,
             no_rag: bool, threads: Option<i32>) -> Result<Loaded, Error> {
@@ -641,7 +653,7 @@ impl Loaded {
         Ok(Loaded { llm: RefCell::new(llm), retriever, catalog, sec: sec::SecServer::new() })
     }
 
-    fn answer(&mut self, question: &str, rag: bool, retry: bool, verify: bool) -> Result<Vec<Step>, Error> {
+    fn answer(&mut self, question: &str, rag: bool, retry: bool, verify: bool, draft: bool) -> Result<Vec<Step>, Error> {
         let llm = &self.llm;
         let routed = lxask_core::route::adapter(question, self.catalog.as_ref());
         llm.borrow_mut().specialize(routed)?;
@@ -670,6 +682,7 @@ impl Loaded {
             tick(&model_time, started);
             reply
         };
+        let mut confidence = Confidence(llm);
         // The second look judges under the precision adapter whichever way the request
         // routed: the restriction adapter is trained to push a program aside, and it
         // reads doubt into answers that obey the push.
@@ -690,15 +703,17 @@ impl Loaded {
             tick(&search_time, started);
             found
         };
-        let steps = answer::answer(
+        let steps = answer::answer_sure(
             question,
             &mut chat,
             &mut search,
             self.catalog.as_ref(),
             if retry { Some(&mut resample as &mut answer::Resample) } else { None },
             if verify { Some(&mut verify_chat as &mut answer::Chat) } else { None },
+            if draft { Some(&mut confidence as &mut dyn answer::Confidence) } else { None },
         );
         llm.borrow_mut().rule_out(Vec::new());
+        llm.borrow_mut().give_up_below(answer::Sure::NOT_AT_ALL); // whatever went wrong on the way
         let stats = llm.borrow_mut().take_stats(); // taken every time, so each answer counts its own
         if lxask_core::setting("TIMING").is_some() {
             let ((m, mt), (s, st)) = (model_time.get(), search_time.get());
@@ -708,12 +723,45 @@ impl Loaded {
         steps
     }
 
+    /// Every answer the model gives `question` as one task, checked but not chosen from:
+    /// the greedy one and `samples` sampled ones, with the notes and without them. For
+    /// measuring what choosing could gain, and for labelling training data.
+    fn candidates(&mut self, question: &str, samples: usize) -> Result<Value, Error> {
+        let catalog = self.catalog.as_ref();
+        let mut llm = self.llm.borrow_mut();
+        llm.specialize(lxask_core::route::adapter(question, catalog))?;
+        let found = match self.retriever.as_mut() {
+            Some(r) => r.search(question, N_COMMANDS, TOP_EXAMPLES, OTHER_EXAMPLES)?,
+            None => Vec::new(),
+        };
+        let mut pages: Vec<&str> = found.iter().map(|doc| doc.cmd.as_str()).collect();
+        pages.dedup();
+        let pages = json!(pages);
+        let scores: Vec<f64> = found.iter().map(|doc| -doc.score).collect();
+        let mut given = Vec::new();
+        let mut prompts = Vec::new();
+        for (noted, notes) in [(true, found), (false, Vec::new())] {
+            let messages = answer::prompt_for(question, notes, catalog);
+            prompts.push(lxask_llm::chatml(&messages));
+            // none at all asks for the prompts only, to be answered elsewhere
+            for attempt in 0..=samples {
+                if samples == 0 {
+                    break;
+                }
+                let reply = if attempt == 0 { llm.ask(&messages)? } else { llm.sample(&messages, attempt - 1)? };
+                let sure = llm.sure();
+                let c = answer::candidate(question, reply, catalog);
+                given.push(json!({"notes": noted, "attempt": attempt, "command": c.command, "issues": c.issues, "misses": c.misses,
+                                  "least": sure.least, "whole": sure.whole}));
+            }
+        }
+        let restricted = lxask_core::route::specialist(question, catalog);
+        Ok(json!({"q": question, "pages": pages, "scores": scores, "prompts": prompts, "restricted": restricted, "candidates": given}))
+    }
+
     /// The second look on a command given directly (`{"q": ..., "cmd": ...}` batch
     /// records), so the look can be measured on commands chosen ahead, not generated.
     fn look(&mut self, question: &str, command: &str, rag: bool, verify: bool) -> Result<Value, Error> {
-        if !verify {
-            return Ok(json!({"verdict": "skipped", "objection": null, "raw": "", "reason": "verification disabled"}));
-        }
         let Some(catalog) = self.catalog.as_ref() else {
             return Ok(json!({"verdict": "skipped", "reason": "no catalogue"}));
         };
@@ -729,8 +777,13 @@ impl Loaded {
         notes.retain(|doc| !ruled.contains(&lxask_core::retrieve::program(&doc.cmd).to_lowercase()));
         let described = lxask_core::explain::explain(command, catalog);
         let llm = &self.llm;
-        llm.borrow_mut().specialize(lxask_core::route::Adapter::Precision)?;
         let messages = lxask_core::verify::messages(question, command, &notes, &described, &ruled);
+        if !verify {
+            // the prompt alone, for a model run elsewhere
+            return Ok(json!({"verdict": "skipped", "objection": null, "raw": "", "reason": "verification disabled",
+                             "prompt": lxask_llm::chatml(&messages)}));
+        }
+        llm.borrow_mut().specialize(lxask_core::route::Adapter::Precision)?;
         let reply = llm.borrow_mut().ask(&messages)?.unwrap_or_default();
         let verdict = match lxask_core::verify::verdict(&reply) {
             lxask_core::verify::Verdict::Ok => "ok",
@@ -777,7 +830,7 @@ impl Loaded {
                 Err(e) => return json!({"code":1,"stdout":"","stderr":e.to_string()}),
             }
         } else { question };
-        let answered = self.answer(question, flag("rag"), flag("retry"), flag("verify") && config::verify());
+        let answered = self.answer(question, flag("rag"), flag("retry"), flag("verify") && config::verify(), true);
         timing("answer", started);
         let steps = match answered {
             Ok(steps) => steps,
@@ -881,9 +934,30 @@ fn debug_embed(argv: &[String]) -> ExitCode {
     ExitCode::SUCCESS
 }
 
+/// `lxask debug-check IN.jsonl OUT.jsonl`: the command in each of the {"q": ..., "replies": [...]}
+/// a model gave elsewhere, repaired and checked as an answer's would be. Loads no model.
+fn debug_check(argv: &[String]) -> ExitCode {
+    let [input, output] = argv else { return ExitCode::from(2) };
+    let catalog = config::catalog(&config::index_path());
+    let Ok(mut out) = std::fs::File::create(output).map(std::io::BufWriter::new) else { return ExitCode::from(1) };
+    for record in jsonl_lines(input) {
+        let question = record["q"].as_str().unwrap_or("");
+        let checked: Vec<Value> = record["replies"].as_array().into_iter().flatten().map(|reply| {
+            let c = answer::candidate(question, reply.as_str().map(String::from), catalog.as_ref());
+            json!({"command": c.command, "issues": c.issues, "misses": c.misses})
+        }).collect();
+        if writeln!(out, "{}", json!({"q": question, "candidates": checked})).is_err() {
+            return ExitCode::from(1);
+        }
+    }
+    ExitCode::SUCCESS
+}
+
 /// `lxask batch IN.jsonl OUT.jsonl`: answer every {"q": ...} line, for evaluating the
 /// binary itself (scripts/eval.py --engine rust). A {"q": ..., "cmd": ...} line skips
-/// answering and gives only the second look's verdict on that command. Not in --help.
+/// answering and gives only the second look's verdict on that command; {"q": ...,
+/// "samples": N} gives every candidate answer instead of one, or with N = 0 only the prompts.
+/// Not in --help.
 fn batch(argv: &[String]) -> ExitCode {
     let mut paths = Vec::new();
     let mut model = config::model_path();
@@ -893,6 +967,7 @@ fn batch(argv: &[String]) -> ExitCode {
     let mut retry = true;
     let mut rag = true;
     let mut verify = config::verify();
+    let mut draft = true;
     let mut threads = None;
     let mut items = argv.iter();
     while let Some(arg) = items.next() {
@@ -910,12 +985,13 @@ fn batch(argv: &[String]) -> ExitCode {
             "--no-rag" => rag = false,
             "--verify" => verify = true,
             "--no-verify" => verify = false,
+            "--no-draft" => draft = false,
             _ => paths.push(PathBuf::from(arg)),
         }
     }
     let [input, output] = &paths[..] else {
         eprintln!("usage: lxask batch [--model M] [--adapter A] [--precision P] [--no-adapter] [--index I] [--threads N] \
-                   [--no-retry] [--no-rag] [--verify|--no-verify] IN.jsonl OUT.jsonl");
+                   [--no-retry] [--no-rag] [--verify|--no-verify] [--no-draft] IN.jsonl OUT.jsonl");
         return ExitCode::from(2);
     };
     let mut loaded = match Loaded::load(&model, restrict, precision, index, !rag, threads) {
@@ -946,6 +1022,13 @@ fn batch(argv: &[String]) -> ExitCode {
             }
             continue;
         }
+        if let Some(samples) = record.get("samples").and_then(Value::as_u64) {
+            let result = loaded.candidates(&question, samples as usize).unwrap_or_else(|e| json!({"q": question, "error": e.to_string()}));
+            if writeln!(out, "{result}").is_err() {
+                return ExitCode::from(1);
+            }
+            continue;
+        }
         if let Some(command) = record.get("cmd").and_then(Value::as_str) {
             let result = match loaded.look(&question, command, rag, verify) {
                 Ok(mut looked) => {
@@ -961,11 +1044,12 @@ fn batch(argv: &[String]) -> ExitCode {
             }
             continue;
         }
-        let result = match loaded.answer(&question, rag, retry, verify) {
+        let result = match loaded.answer(&question, rag, retry, verify, draft) {
             Ok(steps) => json!({
                 "q": question,
                 "steps": steps.iter().map(|s| json!({"task": s.task, "command": s.command, "issues": s.issues,
-                                                     "misses": s.misses, "tries": s.tries})).collect::<Vec<_>>(),
+                                                     "misses": s.misses, "tries": s.tries, "drafted": s.drafted,
+                                                     "least": s.sure.map(|sure| sure.least), "whole": s.sure.map(|sure| sure.whole)})).collect::<Vec<_>>(),
                 "rendered": answer::render(&steps, true, Some(&question)),
                 "seconds": started.elapsed().as_secs_f64(),
             }),

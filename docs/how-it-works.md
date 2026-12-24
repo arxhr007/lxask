@@ -3,9 +3,11 @@
 The same flow as diagrams, with the components and the build: [architecture.md](architecture.md).
 
 ```
-question -> split into tasks -> for each task: retrieve -> answer -> check
-                                (another try if a check objects) -> second look
-                                (one more try if it objects) -> explain -> warn
+question -> split into tasks -> for each task: retrieve -> draft without the notes -> check
+                                sure of it? keep it
+                                otherwise: answer from the notes -> check
+                                (another try if a check objects, or the model doubts it)
+                                -> explain -> warn
 ```
 
 Everything runs locally: a 1.5B-parameter language model and a small encoder through
@@ -28,13 +30,28 @@ entries: the examples and summaries of [tldr-pages](https://github.com/tldr-page
 plus a summary for each command only a man page documents.
 The search first picks the four commands the task is most likely about, favouring
 common ones over obscure tools unless a tool is named, then takes their closest
-examples. These notes go into the model's prompt. Without the encoder, the search
+examples. These are the notes the model may answer from. Without the encoder, the search
 falls back to keywords (BM25).
 
 ## 3. Answer
 
 A fine-tuned Qwen2.5-Coder-1.5B, quantized to 4 bits, writes one command line for
 the task, and nothing else.
+
+### Draft first
+
+Reading the notes is most of the time an answer takes, and for common commands the
+model does not need them. So it first writes a draft without them. The draft is kept if
+nothing in the check below objects to it and the model was sure of every word: its least
+probable token had a probability of 0.4 or more when the search came up with the same
+program, or 0.8 when it did not (the model is weakest on rare commands, and there the
+notes know better). A draft that falls below 0.4 is dropped at that word, not written out.
+
+Otherwise the model reads the notes and answers from them. If it is still unsure of the
+answer as a whole, it writes up to three more from the same notes and the one it was
+surest of is kept. An answer it stays unsure of is shown as `unverified: the model was
+unsure of this answer`. These limits were chosen on training tasks; what they do to speed and
+accuracy is in [accuracy.md](accuracy.md#draft-first).
 
 ## 4. Check
 
@@ -87,37 +104,37 @@ like `[0-9]+` gets `grep -E`, "in any case" gets `-i`, "exactly once" gets `uniq
 `comm` gets sorted input, "the first 5 characters" is `cut -c1-5`, a file name with spaces
 is quoted, and "in place" gets `sed -i` (never when the request says to keep the file).
 
+Quotes that stop the shell from expanding something are changed: `zip -x '*$(date +%F)*'`
+gets double quotes, as do `'$HOME/logs'` and `"~/logs"` (written `"$HOME/logs"`), and
+`mv 'camera/*.jpg' picked/` loses them. Text that a program evaluates itself
+(`awk '{print $NF}'`, `sh -c '...'`, an alias) stays as it is. "today" and "yesterday" used
+as a word (`grep today app.log`, `-name '*yesterday*'`) become the date, written
+2026-01-31: if your logs write dates another way, change the format. A request to leave out
+today's files gets another try when nothing in the command looks at a date.
+
 ### The second look
 
-What no check objects to — a command with several programs, several options,
-compound shell syntax, or a request that rules out a program — is looked at once more by the model: the
-task, the command and the documentation it was written from go back in — the
-retrieved notes and what each option used is documented to do — and the model
-answers "ok" or "wrong". A "wrong" gets one more answer with the objection
-named, and the look at it is the last one. An answer still doubted is shown as
-`unverified: the second look judges this answer wrong: ...` — and at a prompt,
-its command line comes commented out like every flagged one. A one-program,
-one-option line without shell structure or a ruled-out program skips the initial
-look: it mostly doubted for free there, and the doubt was usually wrong. A changed
-retry triggered by a doubt gets its own look, even if the replacement is simpler.
-An unchanged retry keeps the existing doubt without spending another model call.
-Programs and options are counted from the parsed command, including those whose
-documentation has no description.
+Off by default since 1.6.0. How sure the model was while writing points at wrong answers
+better than asking it afterwards did, and costs nothing
+([accuracy.md](accuracy.md#draft-first)). `verify = on` in the settings or `LXASK_VERIFY=on`
+brings it back, on top of the above.
 
-The look judges from the same notes the answer was written from; it cannot
-confirm more than they hold. It catches some wrong commands that pass every
-check, and it can doubt a right one — the mark is a doubt to weigh, not a
-verdict. `--no-verify` skips it for a question, `verify = off` in the settings
-or `LXASK_VERIFY=off` everywhere.
+A command no check objects to that has several programs, several options, compound shell
+syntax, or a program the request rules out is then looked at once more by the model. The
+task, the command, the retrieved notes and what each option used is documented to do go
+back in, and the model answers "ok" or "wrong". A "wrong" gets one more answer with the
+objection named, and the look at that is the last one; an unchanged retry keeps the doubt.
+An answer still doubted is shown as `unverified: the second look judges this answer wrong:
+...`. The look can miss a wrong command and doubt a right one: a doubt to weigh, not a
+verdict.
 
 ### What the check cannot tell you
 
 A command can pass every check and still not do what you asked: each option is real,
 but not the right one (`sort | uniq -c` counts lines when you wanted words), or a
 pipeline is valid but takes the wrong column. The checks catch commands that cannot
-work, not ones that work differently from what you meant — the second look exists
-for these, but a look the model gets wrong leaves the gap it found. How often the
-command does the job is what the sandbox numbers in [accuracy.md](accuracy.md)
+work, not ones that work differently from what you meant. The model being unsure is a
+hint of those, but it is also sometimes sure and wrong. How often the command does the job is what the sandbox numbers in [accuracy.md](accuracy.md)
 measure. And where a subcommand has no man page in the index (`docker run`,
 `kubectl get`), the options after it are not checked at all. So read a command
 before you run it, also one with no `unverified:` line.

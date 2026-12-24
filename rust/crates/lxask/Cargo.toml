@@ -13,6 +13,7 @@ path = "src/main.rs"
 
 [features]
 openmp = ["lxask-llm/openmp"]
+cuda = ["lxask-llm/cuda"]
 
 [dependencies]
 lxask-core.workspace = true

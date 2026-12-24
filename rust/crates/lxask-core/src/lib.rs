@@ -13,6 +13,7 @@ pub mod known;
 pub mod looped;
 pub mod manpage;
 pub mod prompt;
+pub mod quoting;
 pub mod retrieve;
 pub mod route;
 pub mod safety;

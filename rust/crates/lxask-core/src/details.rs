@@ -172,6 +172,65 @@ fn in_place(command: &str, task: &str) -> String {
     command.to_string()
 }
 
+// --- today and yesterday
+// not today.log, access-today or 'today': those are names
+static DAY: LazyRe = re!(r#"(?<![\w./'"`-])(?:today|yesterday)(?!\.\w|[\w/"`-]|'(?!s\b))"#, "i");
+static DAY_WORD: LazyRe = re!(r"(?<![A-Za-z])(today|yesterday)(?:'s)?(?![A-Za-z])");
+static DAY_MEANT_AS_TEXT: LazyRe =
+    re!(r#"\b(?:words?|text|string|contain\w*|mention\w*|say\w*|named|called)\s+['"`]?(?:today|yesterday)\b(?!'s)"#, "i");
+static NEWER_DAY: LazyRe = re!(r#"-newer(?:mt)?\s+['"]?(today|yesterday)['"]?(?=\s|\)|$)"#);
+static NAME_PATTERN: LazyRe = re!(r#"((?:\s-i?(?:name|path|wholename)\s+|\s--exclude[=\s]\s*|\s-x\s+))(?:'([^']*)'|"([^"]*)"|([^\s'"|;&()]+))"#);
+static GREP_DAY: LazyRe = re!(r#"(\b[ef]?grep\s+(?:-\S+\s+)*)['"]?(today|yesterday)['"]?(?=\s|$)"#);
+
+static ONLY_THE_DATE: LazyRe = re!(r#"((?:\s-i?(?:name|path|wholename)\s+|\s--exclude[=\s]\s*|\s-x\s+)"(?:[\w./-]*/)?)(\$\(date[^()"]*\))""#);
+
+fn date_of(day: &str) -> &'static str {
+    if day == "yesterday" { "$(date -d yesterday +%F)" } else { "$(date +%F)" }
+}
+
+/// `grep today app.log`, `find -name '*yesterday*'` and `find -newer today` (a file called
+/// "today") look for the word where the request means the day. Programs that do know the word
+/// (`journalctl --since today`) are not touched.
+fn days(command: &str, task: &str) -> String {
+    if !DAY.is_match(task) || DAY_MEANT_AS_TEXT.is_match(task) || command.contains("journalctl") {
+        return command.to_string();
+    }
+    let command = NEWER_DAY.sub_with(command, 0, |caps: &Captures| format!("-newermt \"{}\"", date_of(group_or_empty(caps, 1))));
+    let command = NAME_PATTERN.sub_with(&command, 0, |caps: &Captures| {
+        let pattern = format!("{}{}{}", group_or_empty(caps, 2), group_or_empty(caps, 3), group_or_empty(caps, 4));
+        if !pattern.contains('*') || pattern.contains(['$', '`', '\\', '"']) || !DAY_WORD.is_match(&pattern) {
+            return group_or_empty(caps, 0).to_string();
+        }
+        let dated = DAY_WORD.sub_with(&pattern, 0, |day: &Captures| date_of(group_or_empty(day, 1)).to_string());
+        format!("{}\"{dated}\"", group_or_empty(caps, 1))
+    });
+    // --exclude="logs/$(date +%F)" leaves out one file of just that name, not app-2026-01-31.log
+    let command = if LEAVES_OUT_A_DAY.is_match(task) {
+        ONLY_THE_DATE.sub_with(&command, 0, |caps: &Captures| format!("{}*{}*\"", group_or_empty(caps, 1), group_or_empty(caps, 2)))
+    } else {
+        command
+    };
+    GREP_DAY.sub_with(&command, 0, |caps: &Captures| format!("{}\"{}\"", group_or_empty(caps, 1), date_of(group_or_empty(caps, 2))))
+}
+
+static LEAVES_OUT_A_DAY: LazyRe = re!(
+    concat!(
+        r"\b(?:except|but|not|skip\w*|exclud\w*|without|leav\w*|other\s+than|ignor\w*)\s+",
+        r"(?:(?:for|not|out|the|any|all|ones?|those|files?|logs?|from|of|that|with|modified|changed|created|dated|which|is|are|was|were|anything)\s+)*",
+        r"(today|yesterday)(?:'s)?\b(?!\.\w|[-/])"
+    ),
+    "i"
+);
+static LOOKS_AT_DATES: LazyRe =
+    re!(r"\bdate\b|\s-(?:[acm](?:time|min)|newer\w*|daystart|tt?)\b|strftime|systime|--(?:since|until|newer\w*|older|after|before)\b|\b\d{4}-\d\d-\d\d\b");
+static OF_A_DAY: LazyRe = re!(
+    concat!(
+        r"\b(?:from|modified|changed|created|edited|written|dated|since)\s+(today|yesterday)\b(?!\.\w|[-/']|\s+\w*(?:meeting|call|class))|",
+        r"\b(today|yesterday)'s\s+(?:[\w.]+\s+){0,2}(?:files?|logs?|lines?|entries|errors?|warnings?|messages?|photos?|pictures|backups?|reports?|changes|commits)\b"
+    ),
+    "i"
+);
+
 /// `command` with these slips fixed.
 pub fn repair(command: &str, task: &str) -> String {
     if command.contains('\n') {
@@ -179,7 +238,7 @@ pub fn repair(command: &str, task: &str) -> String {
     }
     let mut command = cut_at_tab(&extended_grep(command, task));
     if !task.is_empty() {
-        for fix in [any_case, uniq, comm, first_characters, spaced_name, first_on_each_line, in_place] {
+        for fix in [any_case, uniq, comm, first_characters, spaced_name, first_on_each_line, in_place, days] {
             command = fix(&command, task);
         }
     }
@@ -194,6 +253,15 @@ pub fn slips(task: &str, command: &str) -> Vec<Miss> {
     let mut misses = Vec::new();
     if asks_in_place(task) && ONLY_PRINTS.is_match(command) && !WRITES.is_match(command) {
         misses.push(Miss::slip("the request changes the file; this command only prints the result"));
+    }
+    if !LOOKS_AT_DATES.is_match(command) {
+        if let Some(caps) = LEAVES_OUT_A_DAY.search(task) {
+            let day = group_or_empty(&caps, 1).to_lowercase();
+            misses.push(Miss::slip(format!("the request leaves out {day}'s; nothing in the command looks at the date")));
+        } else if let (Some(caps), false) = (OF_A_DAY.search(task), DAY_WORD.is_match(command) || DAY_MEANT_AS_TEXT.is_match(task)) {
+            let day = format!("{}{}", group_or_empty(&caps, 1), group_or_empty(&caps, 2)).to_lowercase();
+            misses.push(Miss::slip(format!("the request says {day}; nothing in the command looks at the date")));
+        }
     }
     if LINES_AROUND.is_match(task) && GREP.is_match(command) && !CONTEXT.is_match(command) && !command.contains("awk") && !command.contains("sed") {
         misses.push(Miss::slip("the request asks for the lines around a match; grep prints them with -A, -B or -C"));
@@ -213,6 +281,11 @@ mod tests {
             ("count the lines of m.txt that mention warning in any letter case", "grep -c warning m.txt", "grep -i -c warning m.txt"),
             ("find readme files, ignoring case", "find . -name 'readme*'", "find . -iname 'readme*'"),
             ("print the lines that appear exactly once in ids.txt", "sort ids.txt | uniq -d", "sort ids.txt | uniq -u"),
+            ("search app.log for lines from today", "grep -F 'today' app.log", "grep -F \"$(date +%F)\" app.log"),
+            ("delete the logs whose name has yesterday's date", "find . -name '*yesterday*' -delete", "find . -name \"*$(date -d yesterday +%F)*\" -delete"),
+            ("zip the logs except today's", "find logs -name '*.log' ! -newer today | zip l.zip -@", "find logs -name '*.log' ! -newermt \"$(date +%F)\" | zip l.zip -@"),
+            ("archive logs but not the files from today", "tar czf l.tgz logs --exclude=\"logs/$(date +%F)\"", "tar czf l.tgz logs --exclude=\"logs/*$(date +%F)*\""),
+            ("zip logs but skip today's", "zip -r l.zip logs -x '*today*'", "zip -r l.zip logs -x \"*$(date +%F)*\""),
             ("lines that occur more than once", "sort ids.txt | uniq --unique", "sort ids.txt | uniq -d"),
             ("lines in both one.txt and two.txt", "comm -12 one.txt two.txt", "comm -12 <(sort one.txt) <(sort two.txt)"),
             ("print the first 5 characters of each line", "cut -c 5 codes.txt", "cut -c 1-5 codes.txt"),
@@ -262,5 +335,43 @@ mod tests {
         assert!(slips("remove the lines containing debug from f.txt, in place", "grep -v debug f.txt > t && mv t f.txt").is_empty());
         assert_eq!(slips("the line with BEGIN and the 2 lines after it", "grep BEGIN s.txt | tail -n 2").len(), 1);
         assert!(slips("the line with BEGIN and the 2 lines after it", "grep -A 2 BEGIN s.txt").is_empty());
+    }
+
+    #[test]
+    fn a_day_is_left_as_a_word_where_it_is_one() {
+        for (task, command) in [
+            ("show today's ssh log", "journalctl -u ssh --since today"),
+            ("show today's errors", "journalctl --since today | grep today"),
+            ("find files called today", "find . -name '*today*'"),
+            ("count lines of notes.txt containing 'today'", "grep -c today notes.txt"),
+            ("show today.log", "grep -n today today.log"),
+            ("find the reports", "find . -name '*today*'"),
+            ("print yesterday's date", "date -d yesterday +%F"),
+        ] {
+            assert_eq!(repair(command, task), command, "{task}");
+        }
+    }
+
+    #[test]
+    fn a_day_left_out_needs_a_date() {
+        let missed = |task: &str, command: &str| slips(task, command).iter().any(|miss| miss.detail.contains("looks at the date"));
+        assert!(missed("compress every .log file in logs but not today's", "gzip logs/*.log"));
+        assert!(missed("zip the logs, skip the ones from yesterday", "zip -r l.zip logs"));
+        assert!(missed("sync photos but skip today's files", "rsync -a --exclude='today/' photos/ /mnt/backup/"));
+        assert!(missed("tar all logs except yesterday's", "find logs ! -name 'yesterday.log' | cpio --create > logs.tar"));
+        assert!(missed("find error lines from yesterday in server.log", "grep error server.log"));
+        assert!(missed("list today's files", "ls"));
+        for (task, command) in [
+            ("compress the logs except today's", "find logs -name '*.log' -mtime +0 -exec gzip {} +"),
+            ("tar logs without today's files", "tar czf l.tgz --exclude=\"*$(date +%F)*\" logs"),
+            ("without sudo show who logged in today", "last"),
+            ("without awk count the lines in today.log", "wc -l today.log"),
+            ("show today's date", "cal"),
+            ("count the words in the notes from today's meeting", "wc -w meeting-notes.txt"),
+            ("copy today's log to backup", "cp today.log backup/"),
+            ("show today's ssh errors", "journalctl -u ssh --since today -p err"),
+        ] {
+            assert!(!missed(task, command), "{task}");
+        }
     }
 }

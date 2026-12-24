@@ -53,6 +53,43 @@ pub type Chat<'a> = dyn FnMut(&[Message]) -> Result<Option<String>, Error> + 'a;
 pub type Resample<'a> = dyn FnMut(&[Message], usize) -> Result<Option<String>, Error> + 'a;
 pub type Search<'a> = dyn FnMut(&str) -> Result<Vec<Doc>, Error> + 'a;
 
+/// How sure the model was of a reply. Both only fall as the reply goes on.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Sure {
+    /// the probability of its least probable token
+    pub least: f32,
+    /// the log-probability of the whole of it
+    pub whole: f32,
+}
+
+impl Sure {
+    pub const CERTAIN: Sure = Sure { least: 1.0, whole: 0.0 };
+    pub const NOT_AT_ALL: Sure = Sure { least: 0.0, whole: f32::NEG_INFINITY };
+
+    pub fn below(self, limit: Sure) -> bool {
+        self.least < limit.least || self.whole < limit.whole
+    }
+}
+
+/// How sure the model behind a `Chat` and a `Resample` is of what it writes.
+pub trait Confidence {
+    /// of its last reply
+    fn sure(&mut self) -> Sure;
+    /// Until told otherwise, replies are given up (None) as soon as it is less sure than this.
+    fn give_up_below(&mut self, limit: Sure);
+}
+
+/// The least probable token an answer written without the notes may have and still stand:
+/// lower where it runs a program the search came up with too. The model knows the common
+/// tools without the notes, but not the rare ones.
+pub const DRAFT_AGREED: f32 = 0.4;
+pub const DRAFT_ALONE: f32 = 0.8;
+/// The least an answer may be sure of as a whole. With none that is, up to MORE_ANSWERS are
+/// sampled; the surest is kept, and shown as unverified if it is still below: in a sandbox
+/// two in three of those were wrong. All chosen on the training tasks (docs/accuracy.md).
+pub const DOUBTFUL: f32 = -2.5;
+pub const MORE_ANSWERS: usize = 3;
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Step {
     pub task: String,
@@ -71,6 +108,10 @@ pub struct Step {
     pub notes: Vec<Doc>,
     /// answers asked for before this one was kept
     pub tries: usize,
+    /// whether it was written without the notes, and kept
+    pub drafted: bool,
+    /// how sure the model was of it, where that was asked
+    pub sure: Option<Sure>,
 }
 
 impl Step {
@@ -88,6 +129,11 @@ struct Checked {
 }
 
 impl Checked {
+    /// A command nothing objects to.
+    fn flawless(&self) -> bool {
+        !self.command.is_empty() && self.issues.is_empty() && self.misses.is_empty()
+    }
+
     fn rank(&self) -> (bool, bool, usize) {
         (self.command.is_empty(), self.uses_excluded, self.issues.len() + self.misses.len())
     }
@@ -109,11 +155,124 @@ fn checked(task: &str, reply: Option<String>, catalog: Option<&Catalog>, request
     Checked { command, issues, misses: misses.into_iter().map(|m| m.detail).collect(), uses_excluded }
 }
 
+/// One answer to a task as the flow would check it, for measuring (`lxask batch` with
+/// "samples") and for labelling training data.
+pub struct Candidate {
+    pub command: String,
+    pub issues: Vec<String>,
+    pub misses: Vec<String>,
+}
+
+/// The model's `reply` to `question` as one task, repaired and checked like an answer.
+pub fn candidate(question: &str, reply: Option<String>, catalog: Option<&Catalog>) -> Candidate {
+    let Checked { command, issues, misses, .. } = checked(question, reply, catalog, question);
+    Candidate { command, issues, misses }
+}
+
+/// The notes a task is answered from: what the search found, less the programs it rules
+/// out ("without lsof": notes on lsof would only talk the model into it).
+fn usable(mut notes: Vec<Doc>, task: &str, ruled: &[String], catalog: Option<&Catalog>) -> Vec<Doc> {
+    notes.retain(|doc| !ruled.contains(&crate::retrieve::program(&doc.cmd).to_lowercase()));
+    // tldr documents git-extras (`git create-branch`) beside git, and a note on it
+    // has the model answer with a command most systems do not have
+    if let Some(catalog) = catalog {
+        notes.retain(|doc| !catalog.is_add_on(&doc.cmd) || names_page(task, &doc.cmd));
+    }
+    notes
+}
+
+/// The prompt for `question` as one task, with the notes and the worked example the flow
+/// would give it.
+pub fn prompt_for(question: &str, notes: Vec<Doc>, catalog: Option<&Catalog>) -> Vec<Message> {
+    let ruled = constraints::forbidden(question);
+    prompt(question, question, &usable(notes, question, &ruled, catalog), &ruled)
+}
+
+fn prompt(task: &str, instruction: &str, notes: &[Doc], ruled: &[String]) -> Vec<Message> {
+    let mut messages = build_messages(instruction, notes);
+    if let Some((example, command)) = alternative_example(task, ruled) {
+        messages.splice(1..1, [
+            Message { role: "user", content: format!("Question: {example}") },
+            Message { role: "assistant", content: crate::prompt::format_answer(command) },
+        ]);
+    }
+    messages
+}
+
 // The literals a split must keep: they decide which files a step touches. Tasks are
 // written in words, and the training data's tasks often name a path or a count in words
 // too ("the nginx access log", "first six lines"), so for other kinds a task list that
 // lacks a literal is not evidence of a bad split (a third of good ones do).
 const SPLIT_KEEPS: &[&str] = &["extension", "size", "duration"];
+
+/// Whether `command` runs a program the search came up with, going by its first one.
+fn found_too(command: &str, notes: &[Doc], catalog: &Catalog) -> bool {
+    let programs = crate::validate::uses(command, catalog).unwrap_or_default();
+    let first = programs.iter().map(|used| used.program.as_str()).find(|name| !crate::validate::WRAPPERS.contains(name));
+    first.is_some_and(|first| notes.iter().any(|doc| crate::retrieve::program(&doc.cmd) == first))
+}
+
+/// The answer of `pick`, with how many it was chosen from.
+struct Picked {
+    answer: Checked,
+    sure: Sure,
+    tries: usize,
+    drafted: bool,
+}
+
+/// The answer to one task when the model says how sure it is. Reading the notes is most of
+/// the time an answer takes, so one is written without them first (`bare`), and kept if the
+/// model is sure of it. Otherwise the notes are read (`noted`), and while the model doubts
+/// what it wrote a few more answers are sampled: they share the prompt, so each costs only
+/// its own few tokens. Of the answers the checks find nothing wrong with, the surest is
+/// kept; with none, the answer from the notes, for the caller to try again. What can no
+/// longer be kept is not written to its end.
+#[allow(clippy::too_many_arguments)]
+fn pick(
+    task: &str,
+    question: &str,
+    bare: &[Message],
+    noted: &[Message],
+    notes: &[Doc],
+    catalog: &Catalog,
+    chat: &mut Chat,
+    resample: Option<&mut Resample>,
+    model: &mut dyn Confidence,
+) -> Result<Picked, Error> {
+    let mut draft = None;
+    if !notes.is_empty() {
+        model.give_up_below(Sure { least: DRAFT_AGREED, ..Sure::NOT_AT_ALL });
+        let answer = checked(task, chat(bare)?, Some(catalog), question);
+        let sure = model.sure();
+        model.give_up_below(Sure::NOT_AT_ALL);
+        if answer.flawless() {
+            if sure.least >= if found_too(&answer.command, notes, catalog) { DRAFT_AGREED } else { DRAFT_ALONE } {
+                return Ok(Picked { answer, sure, tries: 1, drafted: true });
+            }
+            draft = Some((sure, answer));
+        }
+    }
+    let mut answer = checked(task, chat(noted)?, Some(catalog), question);
+    let mut sure = model.sure();
+    let mut tries = 1;
+    if let Some((drafted, written)) = draft {
+        if !answer.flawless() || drafted.whole > sure.whole {
+            (sure, answer) = (drafted, written);
+        }
+    }
+    if let (Some(resample), true) = (resample, answer.flawless()) {
+        while sure.whole < DOUBTFUL && tries <= MORE_ANSWERS {
+            model.give_up_below(Sure { whole: sure.whole, ..Sure::NOT_AT_ALL });
+            let other = checked(task, resample(noted, tries - 1)?, Some(catalog), question);
+            tries += 1;
+            if other.flawless() && model.sure().whole > sure.whole {
+                (sure, answer) = (model.sure(), other);
+            }
+        }
+        model.give_up_below(Sure::NOT_AT_ALL);
+    }
+    Ok(Picked { answer, sure, tries, drafted: false })
+}
 
 /// The request's literals that `text` (tasks, or commands) does not keep.
 fn lost(question: &str, text: &str, kinds: Option<&[&str]>) -> Vec<String> {
@@ -210,14 +369,29 @@ pub fn answer(
     chat: &mut Chat,
     search: &mut Search,
     catalog: Option<&Catalog>,
+    resample: Option<&mut Resample>,
+    verify: Option<&mut Chat>,
+) -> Result<Vec<Step>, Error> {
+    answer_sure(question, chat, search, catalog, resample, verify, None)
+}
+
+/// `answer`, but with `confidence` each task is first answered without the notes, which are
+/// read only when the model is not sure of that. How sure it is also settles which of several
+/// answers is kept, and which is shown as unverified (`pick`). Needs the catalogue: an answer has to
+/// pass its checks first.
+pub fn answer_sure(
+    question: &str,
+    chat: &mut Chat,
+    search: &mut Search,
+    catalog: Option<&Catalog>,
     mut resample: Option<&mut Resample>,
     mut verify: Option<&mut Chat>,
+    mut confidence: Option<&mut dyn Confidence>,
 ) -> Result<Vec<Step>, Error> {
     if let Some(command) = crate::known::command(question) {
         return Ok(vec![finished(Step { task: question.to_string(), command, tries: 1, ..Step::default() }, catalog)]);
     }
     let mut steps = Vec::new();
-    // "without lsof": notes on lsof would only talk the model into it
     let ruled_out = constraints::forbidden(question);
     let mut tasks = split(question, chat, resample.as_deref_mut())?;
     // A one-step paraphrase can lose both the restriction and what the replacement
@@ -230,24 +404,18 @@ pub fn answer(
         let inherited: Vec<_> = ruled_out.iter().filter(|p| !ruled.contains(p)).cloned().collect();
         let instruction = if inherited.is_empty() { task.clone() } else { format!("{task} without {}", inherited.join(" or ")) };
         ruled.extend(inherited);
-        let mut notes = search(&task)?;
-        notes.retain(|doc| !ruled.contains(&crate::retrieve::program(&doc.cmd).to_lowercase()));
-        // tldr documents git-extras (`git create-branch`) beside git, and a note on it
-        // has the model answer with a command most systems do not have
-        if let Some(catalog) = catalog {
-            notes.retain(|doc| !catalog.is_add_on(&doc.cmd) || names_page(&task, &doc.cmd));
-        }
-        let mut messages = build_messages(&instruction, &notes);
-        if let Some((example, command)) = alternative_example(&task, &ruled) {
-            messages.splice(1..1, [
-                Message { role: "user", content: format!("Question: {example}") },
-                Message { role: "assistant", content: crate::prompt::format_answer(command) },
-            ]);
-        }
-        let mut best = checked(&task, chat(&messages)?, catalog, question);
-        let mut tries = 1;
+        let notes = usable(search(&task)?, &task, &ruled, catalog);
+        let messages = prompt(&task, &instruction, &notes, &ruled);
+        let (mut best, mut sure, mut tries, drafted) = match (confidence.as_deref_mut(), catalog) {
+            (Some(model), Some(catalog)) => {
+                let bare = prompt(&task, &instruction, &[], &ruled);
+                let picked = pick(&task, question, &bare, &messages, &notes, catalog, chat, resample.as_deref_mut(), model)?;
+                (picked.answer, Some(picked.sure), picked.tries, picked.drafted)
+            }
+            _ => (checked(&task, chat(&messages)?, catalog, question), None, 1, false),
+        };
         if let Some(resample) = resample.as_deref_mut() {
-            while (best.command.is_empty() || !best.issues.is_empty() || !best.misses.is_empty()) && tries <= RETRIES {
+            while !best.flawless() && tries <= RETRIES {
                 let feedback;
                 let retry_prompt = if !ruled.is_empty() && !best.command.is_empty() {
                     let reasons: Vec<_> = best.misses.iter().chain(&best.issues).map(String::as_str).collect();
@@ -260,6 +428,7 @@ pub fn answer(
                 tries += 1;
                 if candidate.rank() < best.rank() {
                     best = candidate;
+                    sure = confidence.as_deref_mut().map(|model| model.sure());
                 }
             }
         }
@@ -269,6 +438,7 @@ pub fn answer(
                 tries += 1;
                 if presentable(&steered, catalog) {
                     best = steered;
+                    sure = None; // it was kept from writing what it was surest of
                     best.misses.push(format!("lxask was kept from using {} here: check that this does what you asked", ruled.join(" or ")));
                 }
             }
@@ -316,6 +486,7 @@ pub fn answer(
                     break;
                 }
                 (command, issues, misses) = (candidate.command, candidate.issues, candidate.misses);
+                sure = None; // written to an objection, not to the request alone
                 doubted = false;
                 doubt.clear();
             }
@@ -333,7 +504,10 @@ pub fn answer(
                 format!("the second look judges this answer wrong: {doubt}")
             });
         }
-        steps.push(finished(Step { task, command, issues, misses, notes, tries, ..Step::default() }, catalog));
+        if !command.is_empty() && issues.is_empty() && misses.is_empty() && sure.is_some_and(|sure| sure.whole < DOUBTFUL) {
+            misses.push("the model was unsure of this answer".to_string());
+        }
+        steps.push(finished(Step { task, command, issues, misses, notes, tries, drafted, sure, ..Step::default() }, catalog));
     }
     Ok(steps)
 }
@@ -975,5 +1149,89 @@ mod tests {
         let (line, notes) = render_command_line(&steps, "find the .log files and count them");
         assert!(line.starts_with("# "), "{line}");
         assert!(notes.contains("note: ") && notes.ends_with(COMMENTED_OUT), "{notes}");
+    }
+
+    /// A model that says what it is told to, each time as sure as given.
+    #[derive(Default)]
+    struct Scripted {
+        sure: std::cell::Cell<Option<Sure>>,
+        limit: std::cell::Cell<Option<Sure>>,
+    }
+
+    impl Scripted {
+        fn say(&self, (command, least, whole): (&str, f32, f32)) -> Result<Option<String>, Error> {
+            let sure = Sure { least, whole };
+            self.sure.set(Some(sure));
+            let given_up = self.limit.get().is_some_and(|limit| sure.below(limit));
+            Ok((!given_up).then(|| crate::prompt::format_answer(command)))
+        }
+    }
+
+    impl Confidence for &Scripted {
+        fn sure(&mut self) -> Sure {
+            self.sure.get().unwrap()
+        }
+        fn give_up_below(&mut self, limit: Sure) {
+            self.limit.set(Some(limit));
+        }
+    }
+
+    /// "find the .log files" answered from (command, least, whole) replies: `bare` without the
+    /// notes, `noted` in turn from notes on `page`. With it, how many of those were asked for.
+    fn unsure(bare: (&'static str, f32, f32), noted: &[(&'static str, f32, f32)], page: &str) -> (Step, usize) {
+        let catalog = find_catalog();
+        let doc = Doc { cmd: page.into(), title: "t".into(), body: page.into(), source: "tldr".into(), score: 0.0 };
+        let read = std::cell::Cell::new(0);
+        let model = Scripted::default();
+        let next = || {
+            read.set(read.get() + 1);
+            model.say(noted[(read.get() - 1).min(noted.len() - 1)])
+        };
+        let mut chat = |messages: &[Message]| if messages[1].content.contains("Reference notes") { next() } else { model.say(bare) };
+        let mut resample = |_: &[Message], _: usize| next();
+        let steps = answer_sure("find the .log files", &mut chat, &mut |_| Ok(vec![doc.clone()]), Some(&catalog),
+                                Some(&mut resample), None, Some(&mut &model)).unwrap();
+        assert_eq!(model.limit.get(), Some(Sure::NOT_AT_ALL)); // no limit is left behind
+        (steps[0].clone(), read.get())
+    }
+
+    const HERE: &str = "find . -name '*.log'";
+    const ROOT: &str = "find / -name '*.log'";
+    const FILES: &str = "find . -type f -name '*.log'";
+    const FLAWED: &str = "find . -nosuch '*.log'";
+
+    #[test]
+    fn an_answer_the_model_is_sure_of_spares_reading_the_notes() {
+        let (step, read) = unsure((HERE, 0.6, -1.0), &[(ROOT, 0.9, -0.1)], "find");
+        assert_eq!((step.command.as_str(), step.drafted, step.tries, read), (HERE, true, 1, 0));
+        assert_eq!(step.notes.len(), 1); // still shown as related pages
+        assert_eq!(unsure((HERE, 0.3, -1.0), &[(ROOT, 0.9, -0.1)], "find").0.command, ROOT);
+        // it takes more where the search came up with another program
+        assert_eq!(unsure((HERE, 0.6, -1.0), &[(ROOT, 0.9, -0.1)], "locate").0.command, ROOT);
+        assert_eq!(unsure((HERE, 0.9, -1.0), &[(ROOT, 0.9, -0.1)], "locate").0.command, HERE);
+    }
+
+    #[test]
+    fn the_surest_answer_is_kept_and_sampling_stops_at_a_sure_one() {
+        let (step, read) = unsure((HERE, 0.2, -4.0), &[(ROOT, 0.2, -3.0), (FILES, 0.5, -1.0), (ROOT, 0.2, -3.0)], "find");
+        assert_eq!((step.command.as_str(), step.drafted, read), (FILES, false, 2));
+        assert!(step.misses.is_empty());
+        // the draft of a program the search did not find is still an answer, if a sure one
+        let (step, read) = unsure((HERE, 0.5, -3.0), &[(ROOT, 0.2, -4.0)], "locate");
+        assert_eq!((step.command.as_str(), read), (HERE, 1 + MORE_ANSWERS));
+        assert_eq!(step.misses, ["the model was unsure of this answer"]);
+    }
+
+    #[test]
+    fn what_the_checks_object_to_loses_to_what_they_do_not_however_sure() {
+        let (step, read) = unsure((FLAWED, 0.9, -0.1), &[(ROOT, 0.5, -1.0)], "find");
+        assert_eq!((step.command.as_str(), step.drafted, read), (ROOT, false, 1));
+        // a clean draft saves the retry
+        let (step, read) = unsure((HERE, 0.5, -1.0), &[(FLAWED, 0.9, -0.1)], "locate");
+        assert_eq!((step.command.as_str(), read), (HERE, 1));
+        let (step, read) = unsure((FLAWED, 0.9, -0.1), &[(FLAWED, 0.9, -0.1), (ROOT, 0.5, -1.0)], "find");
+        assert_eq!((step.command.as_str(), step.tries, read), (ROOT, 2, 2));
+        let (step, _) = unsure((FLAWED, 0.9, -0.1), &[(FLAWED, 0.9, -0.1)], "find");
+        assert!(!step.issues.is_empty() && step.tries == 1 + RETRIES);
     }
 }

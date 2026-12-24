@@ -11,6 +11,8 @@ repository.workspace = true
 # OpenMP threads (needs libgomp at run time); without it ggml uses its own thread pool,
 # which the portable release builds do.
 openmp = ["llama-cpp-2/openmp"]
+# An NVIDIA GPU, for evaluation runs only (LXASK_GPU_LAYERS=-1); releases run on the CPU.
+cuda = ["llama-cpp-2/cuda"]
 
 [dependencies]
 lxask-core.workspace = true

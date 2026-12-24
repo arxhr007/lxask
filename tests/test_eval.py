@@ -59,10 +59,10 @@ def test_unexpected_clarification_cannot_pass(catalog):
     assert evaluation.score(case, [Step(case["q"], "ls")], catalog, asked=True)["pass"] is False
 
 
-@pytest.mark.parametrize("no_verify", [False, True])
+@pytest.mark.parametrize("verify", [False, True])
 @pytest.mark.parametrize("engine", [evaluation, execution])
-def test_binary_evaluations_choose_verification_explicitly(tmp_path, monkeypatch, no_verify, engine):
-    # An installed opt-out must not silently change what an evaluation measures.
+def test_binary_evaluations_choose_verification_explicitly(tmp_path, monkeypatch, verify, engine):
+    # An installed setting must not silently change what an evaluation measures.
     monkeypatch.setenv("LXASK_VERIFY", "off")
     calls = []
 
@@ -72,12 +72,12 @@ def test_binary_evaluations_choose_verification_explicitly(tmp_path, monkeypatch
 
     monkeypatch.setattr(engine.subprocess, "run", run)
     args = SimpleNamespace(binary="lxask", model=tmp_path / "model", index=tmp_path / "index",
-                           no_retry=False, no_rag=False, no_verify=no_verify,
+                           no_retry=False, no_rag=False, verify=verify,
                            adapter=None, precision=None, threads=None)
     cases = [{"q": "list files"}]
     if engine is evaluation:
         evaluation.binary_answers(cases, args)
     else:
         execution.binary_commands(cases, args.binary, args.model, args.index, args)
-    assert ("--no-verify" in calls[0]) == no_verify
-    assert ("--verify" in calls[0]) == (not no_verify)
+    assert ("--no-verify" in calls[0]) == (not verify)
+    assert ("--verify" in calls[0]) == verify

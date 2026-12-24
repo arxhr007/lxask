@@ -125,6 +125,7 @@ fn step_from(obj: &Bound<'_, PyAny>) -> PyResult<Step> {
         warnings: obj.getattr("warnings")?.extract()?,
         notes: docs_from(&obj.getattr("notes")?)?,
         tries: obj.getattr("tries")?.extract()?,
+        ..Step::default() // how it was chosen is not Python's to know
     })
 }
 

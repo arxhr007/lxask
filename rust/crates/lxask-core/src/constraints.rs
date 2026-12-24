@@ -917,7 +917,8 @@ fn hidden_repair(command: &str, task: &str) -> String {
 
 /// Fix the known slips that have one right fix: `ps ... | head -n 1` keeps the header
 /// and the first process with `head -n 2`; `grep` on a directory gets `-r`; a bare
-/// crontab entry is installed with `crontab`. With the task: a tldr placeholder
+/// crontab entry is installed with `crontab`; quotes that keep `$(date)`, `$HOME`, `~` or a
+/// glob from expanding are changed (`quoting::repair`). With the task: a tldr placeholder
 /// `path/to/build` for the "build" the task names becomes `build`, and
 /// `path/to/directory` for "here" becomes `.`; a bare `head` or
 /// `tail` gets the task's "first N lines" or "last N lines", `find -mtime 0` for "the
@@ -932,6 +933,7 @@ pub fn repair(command: &str, task: &str) -> String {
         let entry = stripped.replace('\'', "'\\''");
         return format!("(crontab -l 2>/dev/null; echo '{entry}') | crontab -");
     }
+    let command = crate::quoting::repair(command, task);
     let mut stages: Vec<String> = command.split('|').map(String::from).collect();
     for i in 0..stages.len().saturating_sub(1) {
         let before = py::strip(&stages[i]);

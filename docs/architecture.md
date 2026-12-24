@@ -33,8 +33,11 @@ flowchart LR
     tasks --> each
     one --> each
     each["for each task"] --> retrieve["retrieve notes: embed the task,<br/>pick 4 likely commands,<br/>take their closest examples,<br/>drop notes on ruled-out programs"]
-    retrieve --> prompt["build the prompt<br/>task + notes, at most 1,800 chars"]
-    prompt --> model["model writes one command<br/>greedy"]
+    retrieve --> draft["model drafts one command<br/>without the notes<br/>answer::pick"]
+    draft --> stands{"no objections, and<br/>sure of every token?"}
+    stands -- yes --> explain
+    stands -- no --> prompt["build the prompt<br/>task + notes, at most 1,800 chars"]
+    prompt --> model["model writes one command<br/>greedy; if unsure of it, up to<br/>3 more, keeping the surest"]
     model --> repair["repair slips with one right fix<br/>constraints::repair"]
     repair --> check{"objections?<br/>validate::check: programs, options,<br/>subcommands, shell syntax<br/>constraints::check: literals,<br/>known slips, ruled-out programs"}
     check -- "yes, tries left" --> retry["sample another answer<br/>up to 2 more tries"]
@@ -48,8 +51,8 @@ flowchart LR
 
 Two shortcuts answer without the model at all: questions about lxask itself, and
 requests too vague for one command ("add a proxy"). Everything else goes through the
-model, one call per task plus one for the split, and up to two more per task when the
-checks object.
+model: one or two calls per task plus one for the split, and up to three more per task
+when the checks object or the model is unsure.
 
 ## Components
 
@@ -218,7 +221,7 @@ Linux-command data of lxask itself.
   catalogue, in exactly the schema of the docs index: `docs`/`pages` FTS5 tables, the
   embeddings table, the validation catalogue tables. Because the schemas match, retrieval,
   validation, constraint checking, explanation and rendering are the same lxask-core code,
-  pointed at the other file — the two indexes never mix.
+  pointed at the other file â€” the two indexes never mix.
 - **The flow** is lxask's flow (`rust/crates/lxask/src/sec.rs` mirrors `main.rs`'s): split,
   retrieve, answer with the security adapter (`security.gguf`) when it is installed and the
   base model otherwise, repair, validate, retry, explain, warn. The security adapter is
@@ -232,5 +235,5 @@ Linux-command data of lxask itself.
 - The server does not answer sec questions; `lxask sec` answers in-process. `--bad` feedback
   is shared with lxask through the same `last.json` mechanism.
 
-`lxask-sec` (the crate) is pure data and detection — catalogue parsing, the index builder,
-distribution/tool detection — with no model dependency, so it is testable on its own.
+`lxask-sec` (the crate) is pure data and detection â€” catalogue parsing, the index builder,
+distribution/tool detection â€” with no model dependency, so it is testable on its own.
