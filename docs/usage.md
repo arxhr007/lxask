@@ -53,7 +53,7 @@ Common `unverified` lines:
 | `pbcopy: not a Linux command` | a macOS or BSD command |
 | `the request says '.log'; the command does not have it` | a detail you named is missing |
 | `the request says without lsof; the command uses it` | lxask withheld the command because it used a program you ruled out |
-| `the model was unsure of this answer` | it is the best of several, but the model doubted each: in tests two in three such answers were wrong |
+| `the model was unsure of this answer` | it is the best of several, but the model doubted each: in tests more than half of such answers were wrong |
 | `the second look judges this answer wrong: ...` | the model, asked again with the documentation, doubts the answer does what you asked (only with `verify = on`) |
 
 lxask has already tried up to three more answers before showing one with such a line

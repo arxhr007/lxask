@@ -11,25 +11,26 @@ are not a latency guarantee for the current release.
 | test | n | result |
 |---|---|---|
 | **command run in a sandbox does the job**, hand-written tasks | 46 | **87%** |
-| **command run in a sandbox does the job**, generated file and text tasks † | 200 | **70%** |
-| command run in a sandbox does the job, fields, flags, paths and restrictions † | 98 | 80% |
+| **command run in a sandbox does the job**, generated file and text tasks † | 200 | **68.5%** |
+| command run in a sandbox does the job, fields, flags, paths and restrictions † | 98 | 82% |
 | strict execution, the shipped precision adapter | 160 | **73.8%** (baseline: 35.0%) |
 | right program, everyday questions (hand-written) | 150 | 96-99% |
-| right program, NL2Bash questions † | 150 | 94% |
-| right program, tldr examples † | 150 | 77% |
+| right program, NL2Bash questions † | 150 | 92% |
+| right program, tldr examples † | 150 | 76% |
 | multi-part requests: parts handled | 288 | 91-100% |
-| restriction kept ("without lsof") † | 40 | 90% |
+| restriction kept ("without lsof") † | 40 | 92.5% |
 | restriction kept, programs never ruled out in training | 79 | 76% |
-| vague proxy request asked back, clear one answered in the right form † | 24 | 96% |
+| vague proxy request asked back, clear one answered in the right form ‡ | 24 | 96% |
 | past mistakes that must not come back | 8 | 8 of 8 |
 
-† Measured on 1.5.21 with the shipped adapters and the second look on; the other rows are
-from earlier versions. On the same questions and scoring, 1.5.20 gets 68% on the 200
-sandbox tasks (three fewer, which can be chance), 72% on the 98, 91% on NL2Bash, 73% on
-tldr, 90% on restrictions and 79% on proxies. The repairs added in 1.5.21 were written
-from misses on the 98 tasks, so that row flatters them. The NL2Bash figure was 80% before
-its lists of accepted programs were corrected (some held `-P)` for `pwd -P`, or left out
-`gunzip` beside `gzip -d`); nearly all of that rise is the scoring, not the answers.
+† Measured on 1.6.0 as it ships (drafts first, no second look). ‡ Measured on 1.5.21; the
+part that answers these has not changed since. The other rows are from earlier versions.
+On the same questions and scoring, 1.5.21 gets 69.5% on the 200 sandbox tasks, 80% on the
+98, 94% on NL2Bash, 77% on tldr and 90% on restrictions: every difference is small enough
+to be chance ([the comparison](#draft-first)). Some repairs were written from misses on the
+98 tasks, so that row flatters them. The NL2Bash figure was 80% before its lists of accepted
+programs were corrected in 1.5.21 (some held `-P)` for `pwd -P`, or left out `gunzip` beside
+`gzip -d`); nearly all of that rise is the scoring, not the answers.
 
 The sandbox rows are the real measure: each task builds a few files, runs
 lxask's command on them as `nobody` with no network, and checks the result. To
@@ -307,19 +308,38 @@ not measured yet.
 
 ## Draft first
 
-Not released yet, and only partly measured: 552 of 923 test questions have been answered,
-by a build from before the quoting and date repairs. All against 1.5.21:
+1.6.0 drafts without the notes, reads them only when unsure, and leaves the second look
+out ([how it works](how-it-works.md#draft-first)). Against 1.5.21, same questions, same
+scoring:
 
-| | 1.5.21 | draft first |
-|---|---:|---:|
-| time per answer, 32 questions, mean | 4.84 s | 3.38 s |
-| time per answer, 32 questions, median | 4.26 s | 2.46 s |
-| sandbox tasks right, first set, scored so far | 125 of 164 | 126 of 164 |
-| sandbox tasks right, second set, scored so far | 77 of 90 | 77 of 90 |
+| | n | 1.5.21 | 1.6.0 | gained | lost |
+|---|---:|---:|---:|---:|---:|
+| sandbox, generated file and text tasks | 200 | 139 | 137 | 1 | 3 |
+| sandbox, fields, flags, paths and restrictions | 98 | 78 | 80 | 4 | 2 |
+| sandbox, hand-written tasks | 46 | 45 | 45 | 0 | 0 |
+| right program, NL2Bash | 150 | 141 | 138 | 2 | 5 |
+| right program, tldr examples | 150 | 115 | 114 | 1 | 2 |
+| right program, everyday questions | 150 | 147 | 147 | 1 | 1 |
+| restriction kept | 40 | 36 | 37 | 1 | 0 |
+| restriction kept, programs never ruled out in training | 79 | 77 | 77 | 1 | 1 |
 
-So it is faster, and about as accurate as far as it has been scored. 46 sandbox answers
-that differ from 1.5.21's are not scored yet, and rare commands are not evaluated at all.
+The accuracy is the same as far as these can tell; none of the differences is more than
+chance. The hand-written tasks and the everyday questions were looked at often while lxask
+was developed, so their totals flatter it; the comparison is still fair. What changed is
+the time (32 questions, model loaded, eight threads on a Ryzen 9 270 in its silent mode):
 
-The second look is off because the model's own confidence did better at finding wrong
-answers: of the 28 answers it was least sure of, 17 were wrong; of 28 the second look
-marked, 9 were.
+| | mean | median | slowest tenth over |
+|---|---:|---:|---:|
+| 1.5.21 | 4.54 s | 3.34 s | 8.82 s |
+| 1.5.21 without the second look | 3.10 s | 2.87 s | 4.55 s |
+| 1.6.0 | 3.10 s | 2.35 s | 6.58 s |
+
+So the mean falls by about a third, and leaving out the second look is what does it.
+Drafting makes the usual answer faster still, and the time that saves goes into writing
+more answers to the questions the model is unsure of. About half the drafts are kept.
+
+A mark is a hint. In the sandbox, answers marked "the model was unsure" were wrong 10 times
+in 18; answers without any mark were wrong 67 times in 319 (38 of 226 drafts, 29 of 93
+answers written from the notes). When the second look was compared with the model's own
+confidence, 9 of the 28 answers the look marked were wrong, and 17 of the 28 the model was
+least sure of.
