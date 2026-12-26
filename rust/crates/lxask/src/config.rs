@@ -158,6 +158,18 @@ pub fn explain_only() -> bool {
     std::fs::read_to_string(data_home().join("install-profile")).is_ok_and(|s| s.trim() == "explain-only")
 }
 
+/// What is installed here, for showing: "full", "explain-only", or "program only" where
+/// another machine's server answers and there is no model.
+pub fn profile() -> &'static str {
+    if explain_only() {
+        "explain-only"
+    } else if remote_server().is_some() && !model_path().exists() {
+        "program only"
+    } else {
+        "full"
+    }
+}
+
 /// The catalogue in the index at `index`, reading this machine's manual pages too
 /// unless that is turned off.
 pub fn catalog(index: &Path) -> Option<lxask_core::validate::Catalog> {

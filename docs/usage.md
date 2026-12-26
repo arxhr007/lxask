@@ -236,7 +236,7 @@ ExecStart=%h/.local/bin/lxask --serve --idle 0
 ## One model for several machines or containers
 
 Install lxask fully on one machine and let it answer the others over the network; each
-of them needs only the `lxask` program (about 9 MB), no model and no index.
+of them needs only the `lxask` program (about 10 MB), no model and no index.
 
 On the machine with the model:
 
@@ -250,7 +250,14 @@ your user only (or set your own with `LXASK_TOKEN`). Every request from the netw
 carry it. A server that listens never stops when idle, unless `--idle` is given; stop it
 on that machine with `lxask --stop` (it cannot be stopped over the network).
 
-On each other machine or container, with only the program installed:
+On each other machine or container, install only the program:
+
+```sh
+curl -fsSLO https://github.com/arxhr007/lxask/releases/latest/download/install.sh
+sh install.sh --program-only
+```
+
+and tell it which server to ask:
 
 ```sh
 export LXASK_SERVER=192.168.1.10:7871
@@ -268,8 +275,11 @@ token = <the token>
 Questions, Ctrl+G and `--explain` all go to the server and come back exactly as a local
 install would print them. The token is sent in the clear, like the questions and
 answers, so keep the port on a network you trust (a LAN, a VPN such as WireGuard, or an
-SSH tunnel), and do not expose it to the internet. Both ends must run the same lxask
-version.
+SSH tunnel), and do not expose it to the internet.
+
+Both ends must run the same lxask version. `lxask --upgrade` on a machine with a server
+configured downloads only the program; a model or index already there stays as it is
+([install.md](install.md#only-the-program)). Upgrade the server too.
 
 A systemd unit for it:
 

@@ -3,11 +3,7 @@ use std::process::ExitCode;
 
 pub fn run() -> ExitCode {
     let remote = config::remote_server().is_some();
-    let profile = if config::explain_only() {
-        "explain-only"
-    } else {
-        "full"
-    };
+    let profile = config::profile();
     println!(
         "lxask {} ({}/{})\nInstall profile: {profile}",
         server::VERSION,

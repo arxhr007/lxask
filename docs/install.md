@@ -4,7 +4,8 @@ For explanations without a generation model, download the release installer and 
 `sh install.sh --explain-only` (about 84 MB on Linux). Try
 `lxask --explain "du -sh ."`. The profile includes the CLI, documentation index
 and notices. It also works with `--from DIR` for an offline install.
-`lxask --upgrade` preserves the profile. Run `sh install.sh --full` to add generation;
+`lxask --upgrade` preserves the profile (with a server configured, it upgrades [only the
+program](#only-the-program)). Run `sh install.sh --full` to add generation;
 matching files are checked and reused. `lxask --doctor` checks the local setup.
 
 ## Requirements
@@ -85,6 +86,17 @@ program is kept as `~/.local/share/lxask/lxask.previous` and the previous model 
 
 Options: `--tag v1.0.0` installs a given release (an older one, say), `--serve` / `--no-serve` answer
 the question above, `--no-test` skips the test question, and `LXASK_HOME` or `LXASK_BIN` install somewhere else.
+
+### Only the program
+
+A machine that asks another one's lxask
+([usage.md](usage.md#one-model-for-several-machines-or-containers)) needs neither the
+model nor the index: `sh install.sh --program-only` downloads about 10 MB. With
+`LXASK_SERVER` set, or `server =` in the settings, `sh install.sh` and `lxask --upgrade` do
+that by themselves. They leave a model and index that are already there as they are; to
+upgrade those too, or to answer on this machine, run `sh install.sh --full`. Where the
+server's address is this machine (`localhost`, `127.0.0.1`) and there is a model here,
+everything is upgraded, since it may be the server itself.
 
 ## With Nix
 

@@ -79,6 +79,12 @@ def test_doctor_redacts_tokens_and_upgrade_keeps_profile(tmp_path, cli):
     curl.chmod(0o755)
     upgraded = cli("--upgrade", PATH=str(tmp_path) + os.pathsep + os.environ["PATH"])
     assert upgraded.returncode == 0 and upgraded.stdout.strip() == "--explain-only"
+    # another machine's server answers: install.sh decides, and installs only the program
+    upgraded = cli("--upgrade", PATH=str(tmp_path) + os.pathsep + os.environ["PATH"], LXASK_SERVER="10.0.0.5:7871")
+    assert upgraded.returncode == 0 and upgraded.stdout.strip() == ""
+    (tmp_path / "install-profile").unlink()
+    remote = cli("--doctor", LXASK_SERVER="10.0.0.5:7871", LXASK_TOKEN="example-secret")
+    assert remote.returncode == 0 and "Install profile: program only" in remote.stdout
 
 
 def test_bare_command_shows_welcome_for_each_profile(tmp_path, cli):

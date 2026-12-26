@@ -3,7 +3,8 @@
 #
 #   sh install.sh                 # download the release (gh, or a token for a private repo)
 #   sh install.sh --explain-only  # just the program and documentation for --explain
-#   sh install.sh --full          # add generation to an explain-only installation
+#   sh install.sh --program-only  # just the program, to ask another machine's lxask (LXASK_SERVER)
+#   sh install.sh --full          # everything, also over an --explain-only or --program-only install
 #   sh install.sh --from DIR      # offline: the release files already copied into DIR
 #   sh install.sh --serve | --no-serve   # answer the "keep lxask loaded?" question
 #   sh install.sh --skip-memory-check   # install with under 1.3 GB of memory anyway
@@ -32,11 +33,12 @@ LOCAL=""  # --program: a program built here, used instead of the release's
 TEST=1
 SERVE=""  # auto or off: from --serve / --no-serve, else asked
 MEMCHECK=1
-PROFILE=full
+PROFILE=""  # full unless chosen, or a server is configured (below)
 
 while [ $# -gt 0 ]; do
     case $1 in
         --explain-only) PROFILE=explain-only; shift ;;
+        --program-only) PROFILE=program-only; shift ;;
         --full) PROFILE=full; shift ;;
         --from) FROM=$2; shift 2 ;;
         --tag) TAG=$2; shift 2 ;;
@@ -45,10 +47,27 @@ while [ $# -gt 0 ]; do
         --skip-memory-check) MEMCHECK=0; shift ;;
         --serve) SERVE=auto; shift ;;
         --no-serve) SERVE=off; shift ;;
-        -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,21p' "$0"; exit 0 ;;
         *) echo "install.sh: unknown argument $1" >&2; exit 2 ;;
     esac
 done
+
+# Another machine's server (LXASK_SERVER, or `server =` in the settings) answers everything:
+# only the program is needed here, not the model and the index. --full installs all the same.
+SETTINGS="$DATA/settings"
+REMOTE=${LXASK_SERVER:-${LINU_SERVER:-}}
+if [ -z "$REMOTE" ] && [ -f "$SETTINGS" ]; then
+    REMOTE=$(sed -n 's/#.*//; s/^[[:space:]]*server[[:space:]]*=[[:space:]]*//p' "$SETTINGS" | sed 's/[[:space:]]*$//' | tail -n 1)
+fi
+if [ -z "$PROFILE" ]; then
+    PROFILE=full
+    [ -z "$REMOTE" ] || PROFILE=program-only
+    # An address of this machine is a tunnel to another one, or the server itself, which
+    # does need its files: with a model here, it is taken for the server.
+    case $REMOTE in
+        localhost:*|127.*|"[::1]":*) if [ -e "$DATA/model.gguf" ]; then PROFILE=full; fi ;;
+    esac
+fi
 
 cat <<'EOF'
  _               _
@@ -170,7 +189,8 @@ if [ -z "${LXASK_HOME:-${LINU_HOME:-}}" ] && [ ! -e "$DATA" ] && [ -d "$OLD" ] &
         case $target in "$OLD"/*) ln -sfn "$DATA${target#"$OLD"}" "$link" ;; esac
     done
 fi
-mkdir -p "$DATA/models"
+mkdir -p "$DATA"
+[ "$PROFILE" = program-only ] || mkdir -p "$DATA/models"
 STAGE=$(mktemp -d "$DATA/.download.XXXXXX")
 trap 'rm -rf "$STAGE"' EXIT
 trap 'exit 130' INT TERM  # through the EXIT trap; a bare cleanup trap would carry on
@@ -309,6 +329,10 @@ RESTRICT=$(listed 'restrict-[[:alnum:]_.+-]+\.gguf')
 PRECISION=$(listed 'precision-[[:alnum:]_.+-]+\.gguf')
 ASSETS="docs.sqlite"
 INDEX_FILES="docs.sqlite"
+if [ "$PROFILE" = program-only ]; then
+    ASSETS=""
+    INDEX_FILES=""
+fi
 if [ "$PROFILE" = full ]; then
     [ -n "$MODEL" ] || die "SHA256SUMS does not list a lxask-*.gguf model"
     ASSETS="$ASSETS embed.gguf $MODEL $RESTRICT $PRECISION"
@@ -332,7 +356,7 @@ unchanged() {  # unchanged NAME: the installed copy is the release's file
 }
 KEPT=""
 NEED=""
-if [ -n "$MODEL" ] && [ -f "$(installed_path "$MODEL")" ] || [ -f "$DATA/docs.sqlite" ]; then
+if [ -n "$ASSETS" ] && { [ -n "$MODEL" ] && [ -f "$(installed_path "$MODEL")" ] || [ -f "$DATA/docs.sqlite" ]; }; then
     say "checking which installed files are unchanged"
 fi
 for name in $ASSETS; do
@@ -348,7 +372,9 @@ else
     NEED="$PROGRAM $NEED $EXTRA"
 fi
 if [ "$METHOD" != copy ]; then
-    if [ "$PROFILE" = explain-only ]; then
+    if [ "$PROFILE" = program-only ]; then
+        say "downloading only the program (about 10 MB)${REMOTE:+: $REMOTE answers the questions}"
+    elif [ "$PROFILE" = explain-only ]; then
         say "downloading the program and documentation (about 84 MB)"
     elif [ -n "$MODEL" ] && kept "$MODEL"; then
         say "downloading the rest of $REPO $TAG"
@@ -426,8 +452,10 @@ if [ -e "$BIN/lxask" ] || [ -L "$BIN/lxask" ]; then
     mv -f "$BIN/lxask" "$DATA/lxask.previous"  # an older lxask
 fi
 mv "$STAGE/$PROGRAM" "$BIN/lxask"
-printf '%s\n' "$PROFILE" > "$STAGE/install-profile"
-mv "$STAGE/install-profile" "$DATA/install-profile"
+if [ "$PROFILE" != program-only ]; then  # it says which files are here, and those stay as they were
+    printf '%s\n' "$PROFILE" > "$STAGE/install-profile"
+    mv "$STAGE/install-profile" "$DATA/install-profile"
+fi
 say "installed lxask ($PROFILE); the command is $BIN/lxask"
 # A server the old lxask started holds the old model and answers no newer program:
 # stopped, so the next question starts one of this version (any version obeys a stop).
@@ -469,6 +497,20 @@ case ":$PATH:" in
         fi ;;
 esac
 
+if [ "$PROFILE" = program-only ]; then
+    if [ -n "$REMOTE" ]; then
+        say "questions go to the lxask server at $REMOTE, which must run the same version ($TAG)"
+    else
+        say "now name the server to ask: LXASK_SERVER=host:7871 and LXASK_TOKEN, or \`server =\` and \`token =\` in $SETTINGS"
+    fi
+    if [ -e "$DATA/model.gguf" ] || [ -e "$DATA/docs.sqlite" ]; then
+        say "the model and index in $DATA were left as they are; sh install.sh --full upgrades them too"
+    else
+        say "to answer on this machine instead: sh install.sh --full"
+    fi
+    exit 0
+fi
+
 # Faster answers: with serve = auto, the first question starts lxask in the background
 # and later ones ask it (about 2 s instead of 7); it stops itself after 30 idle minutes.
 if [ "$PROFILE" = explain-only ]; then
@@ -478,7 +520,6 @@ if [ "$PROFILE" = explain-only ]; then
     say 'try: lxask --explain "du -sh ."; add generation with sh install.sh --full'
     exit 0
 fi
-SETTINGS="$DATA/settings"
 if [ -z "$SERVE" ] && grep -q '^[[:space:]]*serve[[:space:]]*=' "$SETTINGS" 2>/dev/null; then
     SERVE=keep  # asked on an earlier install
 fi

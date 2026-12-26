@@ -132,7 +132,7 @@ fn usage_error(message: &str) -> ExitCode {
 
 /// The fast, local landing screen for a bare `lxask` invocation.
 fn welcome() -> String {
-    let profile = if config::explain_only() { "explain-only" } else { "full" };
+    let profile = config::profile();
     format!(
         "{WELCOME_LOGO}\n\n\
          lxask {}\n\

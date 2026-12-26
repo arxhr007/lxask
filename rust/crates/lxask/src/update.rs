@@ -5,7 +5,8 @@
 //! `$LXASK_HOME/latest`. No network, a failed check or an old binary only means the
 //! note does not appear; `update_check = off` (or LXASK_UPDATE_CHECK=off) stops it
 //! entirely. `lxask --upgrade` is what the note suggests: it runs the newest
-//! release's install.sh, which keeps every file a checksum says is unchanged.
+//! release's install.sh, which keeps every file a checksum says is unchanged, and
+//! installs only the program where another machine's server answers (LXASK_SERVER).
 
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
@@ -157,7 +158,10 @@ pub fn upgrade() -> u8 {
     }
     let mut installer = Command::new("sh");
     installer.arg(&script);
-    if config::explain_only() { installer.arg("--explain-only"); }
+    // With another machine's server configured, install.sh installs only the program.
+    if config::explain_only() && config::remote_server().is_none() {
+        installer.arg("--explain-only");
+    }
     match installer.status() {
         Ok(status) => status.code().unwrap_or(1) as u8,
         Err(error) => {
