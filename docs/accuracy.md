@@ -11,7 +11,7 @@ are not a latency guarantee for the current release.
 | test | n | result |
 |---|---|---|
 | **command run in a sandbox does the job**, hand-written tasks | 46 | **87%** |
-| **command run in a sandbox does the job**, generated file and text tasks † | 200 | **68.5%** |
+| **command run in a sandbox does the job**, generated file and text tasks † | 200 | **71%** |
 | command run in a sandbox does the job, fields, flags, paths and restrictions † | 98 | 82% |
 | strict execution, the shipped precision adapter | 160 | **73.8%** (baseline: 35.0%) |
 | right program, everyday questions (hand-written) | 150 | 96-99% |
@@ -25,10 +25,13 @@ are not a latency guarantee for the current release.
 
 † Measured on 1.6.0 as it ships (drafts first, no second look). ‡ Measured on 1.5.21; the
 part that answers these has not changed since. The other rows are from earlier versions.
-On the same questions and scoring, 1.5.21 gets 69.5% on the 200 sandbox tasks, 80% on the
+On the same questions and scoring, 1.5.21 gets 71.5% on the 200 sandbox tasks, 80% on the
 98, 94% on NL2Bash, 77% on tldr and 90% on restrictions: every difference is small enough
 to be chance ([the comparison](#draft-first)). Some repairs were written from misses on the
-98 tasks, so that row flatters them. The NL2Bash figure was 80% before its lists of accepted
+98 tasks, so that row flatters them. Up to 1.6.1 this page said 68.5% for the 200 tasks: the
+scoring image had no `zip`, which failed five of them whatever the command. 1.6.2 gets 79.5%
+on the 200, but its new repairs were written from misses there, so 71% stays the number to
+go by ([what the repairs do elsewhere](#repairs-in-162)). The NL2Bash figure was 80% before its lists of accepted
 programs were corrected in 1.5.21 (some held `-P)` for `pwd -P`, or left out `gunzip` beside
 `gzip -d`); nearly all of that rise is the scoring, not the answers.
 
@@ -314,7 +317,7 @@ scoring:
 
 | | n | 1.5.21 | 1.6.0 | gained | lost |
 |---|---:|---:|---:|---:|---:|
-| sandbox, generated file and text tasks | 200 | 139 | 137 | 1 | 3 |
+| sandbox, generated file and text tasks | 200 | 143 | 142 | 2 | 3 |
 | sandbox, fields, flags, paths and restrictions | 98 | 78 | 80 | 4 | 2 |
 | sandbox, hand-written tasks | 46 | 45 | 45 | 0 | 0 |
 | right program, NL2Bash | 150 | 141 | 138 | 2 | 5 |
@@ -339,7 +342,25 @@ Drafting makes the usual answer faster still, and the time that saves goes into 
 more answers to the questions the model is unsure of. About half the drafts are kept.
 
 A mark is a hint. In the sandbox, answers marked "the model was unsure" were wrong 10 times
-in 18; answers without any mark were wrong 67 times in 319 (38 of 226 drafts, 29 of 93
+in 18; answers without any mark were wrong 62 times in 319 (36 of 226 drafts, 26 of 93
 answers written from the notes). When the second look was compared with the model's own
 confidence, 9 of the 28 answers the look marked were wrong, and 17 of the 28 the model was
 least sure of.
+
+## Repairs in 1.6.2
+
+1.6.2 corrects more commands that do something close to the request
+([which](how-it-works.md#4-check)). The model is the same, and so are the
+questions and the scoring:
+
+| | n | 1.6.0 | 1.6.2 | gained | lost |
+|---|---:|---:|---:|---:|---:|
+| sandbox, generated file and text tasks | 200 | 142 | 159 | 17 | 0 |
+| sandbox, fields, flags, paths and restrictions | 98 | 80 | 83 | 3 | 0 |
+| sandbox, hand-written tasks | 46 | 45 | 46 | 1 | 0 |
+
+The repairs were written from the misses in this table, so it shows the most they can do.
+The fair test is on commands they were not written from: 6,670 answers sampled from the
+model for 2,141 other tasks. There they correct 103 wrong answers, on 71 tasks, and break none:
+the share that is right goes from 45.7% to 47.3%. (Those answers include unlikely ones, which is why
+the share is low.) Expect a small gain in use, not the one in the table.

@@ -104,6 +104,14 @@ like `[0-9]+` gets `grep -E`, "in any case" gets `-i`, "exactly once" gets `uniq
 `comm` gets sorted input, "the first 5 characters" is `cut -c1-5`, a file name with spaces
 is quoted, and "in place" gets `sed -i` (never when the request says to keep the file).
 
+So are commands that do something close to the request. "How many lines in each .log file"
+gets `grep -c` where `| wc -l` would add them up, "how many files contain" and "which files
+contain" get `grep -l`, `docs/*` for "under docs" becomes `grep -r ... docs`, `cut -f 3,1`
+(which prints 1 and then 3) becomes `awk`, joining files one after the other is `cat` and
+not `paste`, "answer same or different" gets exactly that, and "show me the result" leaves
+the file alone. `sort f > f`, which empties `f` before reading it, goes through a temporary
+file. None of these brings in a program the request rules out.
+
 Quotes that stop the shell from expanding something are changed: `zip -x '*$(date +%F)*'`
 gets double quotes, as do `'$HOME/logs'` and `"~/logs"` (written `"$HOME/logs"`), and
 `mv 'camera/*.jpg' picked/` loses them. Text that a program evaluates itself
@@ -187,6 +195,8 @@ command it is:
 - deleting: `rm -r`, `rm` with a wildcard, `find -delete`, `xargs rm`, `rsync --delete`
 - rewriting every file a `find`, `xargs` or loop is given: `-exec sed -i`, `truncate`,
   `sh -c '... >> "$1"'`, `tee -a $(find ...)`
+- writing over a file while reading it: `sort f > f`, `tr a b < f > f`, `cat f | tee f`
+- never stopping: `cat /dev/urandom > f`, `dd if=/dev/zero of=f` without `count=`
 - disks and volumes: `dd` to a device, `mkfs`, `shred`, `wipefs`, `cryptsetup luksFormat`,
   `zfs destroy`, `lvremove`
 - uncommitted or pushed work: `git reset --hard`, `git checkout .`, `git stash clear`,

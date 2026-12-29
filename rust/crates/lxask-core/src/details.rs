@@ -157,7 +157,7 @@ static KEEPS_FILE: LazyRe = re!(
     "i"
 );
 
-fn asks_in_place(task: &str) -> bool {
+pub(crate) fn asks_in_place(task: &str) -> bool {
     IN_PLACE.is_match(task) && !KEEPS_FILE.is_match(task)
 }
 

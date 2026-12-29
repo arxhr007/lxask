@@ -15,6 +15,7 @@ pub mod manpage;
 pub mod prompt;
 pub mod quoting;
 pub mod retrieve;
+pub mod rewrites;
 pub mod route;
 pub mod safety;
 pub mod shlex;

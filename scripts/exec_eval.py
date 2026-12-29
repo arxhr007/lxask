@@ -282,6 +282,8 @@ def main() -> None:
             parser.error(f"{args.commands} has no command for {len(missing)} tasks: {missing[:3]}")
     if not args.gen_out and (problem := sandbox_problem()):
         sys.exit(f"exec_eval: {problem}")
+    if not args.gen_out and (absent := [name for name in ("zip", "unzip") if not shutil.which(name)]):
+        sys.exit(f"exec_eval: install {' and '.join(absent)} first: tasks that need them would fail whatever the command")
 
     if args.gen_out:
         generate(args, tasks)

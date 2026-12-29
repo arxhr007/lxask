@@ -198,17 +198,18 @@ trap 'exit 130' INT TERM  # through the EXIT trap; a bare cleanup trap would car
 http_get() {  # http_get URL OUT
     # 1.1 GB over a board's wireless does die mid-download; -C - picks up where the
     # last attempt stopped instead of starting the file over (the release's storage
-    # answers range requests). The checksum pass still guards what arrives.
+    # answers range requests). The checksum pass still guards what arrives. A server that
+    # does not answer, or a transfer that stands still for a minute, is a failed attempt too.
     if command -v curl >/dev/null 2>&1; then
         try=1
-        until curl -fL -C - --retry-delay 5 -o "$2" "$1"; do
+        until curl -fL -C - --connect-timeout 20 --speed-limit 1024 --speed-time 60 -o "$2" "$1"; do
             try=$((try + 1))
             [ $try -le 5 ] || return 1
             say "  download interrupted; resuming (attempt $try of 5)"
             sleep 5
         done
     elif command -v wget >/dev/null 2>&1; then
-        wget -q -c --tries=5 -O "$2" "$1"
+        wget -q -c --tries=5 --timeout=60 -O "$2" "$1"
     else
         return 1
     fi

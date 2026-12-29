@@ -44,7 +44,7 @@ $ du -h --max-depth=1 . | sort -hr
 
 - 🔒 **Private and offline.** Everything runs locally on your CPU. Nothing you ask leaves your machine.
 - ⚡ **Small and fast.** About 1 GB, no GPU needed; a few seconds per answer once loaded (the installer offers to keep it loaded).
-- ✅ **Checks its own work.** Commands are checked against the man pages and tldr and parsed for shell syntax, then — where there is enough to go wrong — looked at once more against the docs they were written from. The checks flag undocumented parts and known mistakes; passing them does not prove a command will work or do what you meant ([what it can't tell you](docs/how-it-works.md#what-the-check-cannot-tell-you)).
+- ✅ **Checks its own work.** Commands are checked against the man pages and tldr and parsed for shell syntax, and an answer the model was unsure of says so. The checks flag undocumented parts and known mistakes; passing them does not prove a command will work or do what you meant ([what it can't tell you](docs/how-it-works.md#what-the-check-cannot-tell-you)).
 - ⌨️ **Right on your prompt.** Type what you want, press **Ctrl+G**, and the line becomes the command.
 - 💾 **Runs on very little RAM.** About 1.3 GB at its peak, measured while answering questions.
 - 🛡️ **A cybersecurity version, if you want it.** `lxask sec` uses the same offline model. `lxask sec --install` adds about 310 KiB of tool documentation, not the tools themselves.
@@ -162,7 +162,7 @@ It never installs or runs a tool.
 
 On questions it was never trained on, lxask picks the right tool for **96-99%** of
 everyday tasks. Run for real in a sandbox, **87%** of its commands for hand-written file
-and text tasks work as they are (68.5% on a harder generated set). When it misses, it is
+and text tasks work as they are (71% on a harder generated set). When it misses, it is
 usually by a detail, a flag or a field number, which is why it explains every part and
 flags what it can't confirm.
 

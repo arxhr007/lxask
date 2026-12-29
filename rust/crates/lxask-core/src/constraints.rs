@@ -992,6 +992,11 @@ pub fn repair(command: &str, task: &str) -> String {
         command = listing_repair(&command, task);
         command = sudo_repair(&command, task);
         command = crate::details::repair(&command, task);
+        // not into a program the request rules out ("without awk")
+        let rewritten = crate::rewrites::repair(&command, task);
+        if ruled_out_misses(task, &rewritten, task).len() <= ruled_out_misses(task, &command, task).len() {
+            command = rewritten;
+        }
         command = ruled_out_repair(&command, task);
     }
     command
@@ -1145,6 +1150,12 @@ pub fn check(task: &str, command: &str, request: &str) -> Vec<Miss> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_rewrite_keeps_restrictions() {
+        assert!(repair("cut -f 3,1 p.tsv", "print columns 3 and 1 of p.tsv").starts_with("awk "));
+        assert_eq!(repair("cut -f 3,1 p.tsv", "print columns 3 and 1 of p.tsv without awk"), "cut -f 3,1 p.tsv");
+    }
 
     #[test]
     fn literals_are_found() {

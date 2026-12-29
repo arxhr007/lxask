@@ -86,6 +86,153 @@ fn rules() -> &'static [(Re, &'static str)] {
     })
 }
 
+/// A simple command or pipeline whose output goes over a file it also reads.
+pub(crate) struct Overwritten {
+    /// Where the redirect starts in the command.
+    pub redirect: usize,
+    /// The file, as written.
+    pub file: String,
+    /// The command is just this pipeline, with the redirect at its end.
+    pub whole: bool,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Kind {
+    Word,
+    /// `;`, `&&`, `||`, `&` or a line end: what follows runs on its own.
+    Separator,
+    Pipe,
+    Write,
+    Read,
+    Other,
+}
+
+/// The words and operators of `command`, with quotes respected: enough to tell which
+/// words are files, not a shell parser.
+fn tokens(command: &str) -> Vec<(Kind, usize, usize)> {
+    let bytes = command.as_bytes();
+    let mut found = Vec::new();
+    let mut i = 0;
+    while i < bytes.len() {
+        let start = i;
+        let two = &bytes[i..(i + 2).min(bytes.len())];
+        let (kind, length) = match bytes[i] {
+            b' ' | b'\t' => {
+                i += 1;
+                continue;
+            }
+            b'\n' | b';' => (Kind::Separator, 1),
+            _ if two == b"&&" || two == b"||" => (Kind::Separator, 2),
+            _ if two == b"&>" => (Kind::Write, 2),
+            _ if matches!(two, b">>" | b"<<" | b">(" | b"<(" | b">&" | b"<&") => (Kind::Other, 2),
+            _ if two == b">|" => (Kind::Write, 2),
+            b'&' => (Kind::Separator, 1),
+            b'|' => (Kind::Pipe, 1),
+            b'>' => (Kind::Write, 1),
+            b'<' => (Kind::Read, 1),
+            b'(' | b')' => (Kind::Other, 1),
+            _ => {
+                while i < bytes.len() && !b" \t\n;&|<>()".contains(&bytes[i]) {
+                    match bytes[i] {
+                        quote @ (b'\'' | b'"') => {
+                            i += 1;
+                            while i < bytes.len() && bytes[i] != quote {
+                                i += if quote == b'"' && bytes[i] == b'\\' { 2 } else { 1 };
+                            }
+                            i += 1;
+                        }
+                        b'\\' => i += 2,
+                        _ => i += 1,
+                    }
+                }
+                i = i.min(bytes.len());
+                // `2>`: another descriptor, not the output
+                if i < bytes.len() && bytes[i] == b'>' && command.get(start..i).is_some_and(|w| w != "1" && w.bytes().all(|b| b.is_ascii_digit())) {
+                    i += 1;
+                    found.push((Kind::Other, start, i));
+                } else {
+                    found.push((Kind::Word, start, i));
+                }
+                continue;
+            }
+        };
+        i += length;
+        found.push((kind, start, i));
+    }
+    found
+}
+
+/// Programs whose arguments are not files they read, or that only look at a file's name.
+const READS_NO_FILE: &[&str] = &["echo", "printf", "touch", "find", "ls", "stat", "test", "[", "which", "man", "basename", "dirname", "mktemp", "rm", "mkdir", "for", "date", "kill", "export"];
+/// Programs whose first operand is a pattern or script.
+const PATTERN_FIRST: &[&str] = &["grep", "egrep", "fgrep", "rg", "sed", "awk", "gawk", "tr", "jq", "perl"];
+
+/// `sort f > f`, `tr a b < f > f`, `cat f | tee f`: the file is emptied before it is read.
+pub(crate) fn overwritten_input(command: &str) -> Option<Overwritten> {
+    if command.contains("<<") {
+        return None;
+    }
+    let tokens = tokens(command);
+    let text = |token: &(Kind, usize, usize)| command.get(token.1..token.2).unwrap_or("");
+    for part in tokens.split(|token| token.0 == Kind::Separator) {
+        let mut read: Vec<&str> = Vec::new();
+        let mut written: Vec<(usize, &str, usize)> = Vec::new();
+        let (mut program, mut operands) = ("", 0);
+        let mut before = Kind::Pipe;
+        for (at, token) in part.iter().enumerate() {
+            let word = text(token);
+            match (token.0, before) {
+                (Kind::Word, Kind::Write) => written.push((part[at - 1].1, word, at)),
+                (Kind::Word, Kind::Read) => read.push(word),
+                (Kind::Word, Kind::Other) if matches!(at.checked_sub(1).map(|i| text(&part[i])), Some("(" | "<(")) => (program, operands) = (word, 0),
+                (Kind::Word, Kind::Other) if at.checked_sub(1).is_some_and(|i| text(&part[i]) != ")") => {}
+                (Kind::Word, _) if program.is_empty() => {
+                    if !matches!(word, "sudo" | "do" | "then" | "else" | "{" | "!" | "time" | "nice") {
+                        (program, operands) = (word.rsplit('/').next().unwrap_or(word), 0);
+                    }
+                }
+                (Kind::Word, _) if word.starts_with('-') => {}
+                (Kind::Word, _) => {
+                    operands += 1;
+                    if program == "tee" {
+                        if !part[..at].iter().rev().take_while(|t| t.0 != Kind::Pipe).any(|t| matches!(text(t), "-a" | "--append")) {
+                            written.push((token.1, word, usize::MAX));
+                        }
+                    } else if !READS_NO_FILE.contains(&program) && (operands > 1 || !PATTERN_FIRST.contains(&program)) {
+                        read.push(word);
+                    }
+                }
+                (Kind::Pipe, _) => program = "",
+                _ => {}
+            }
+            before = token.0;
+        }
+        for (redirect, file, at) in written {
+            if !file.starts_with("/dev/") && read.contains(&file) {
+                let whole = part.len() == tokens.len() && at == part.len() - 1;
+                return Some(Overwritten { redirect, file: file.to_string(), whole });
+            }
+        }
+    }
+    None
+}
+
+/// `cat /dev/urandom`, `dd if=/dev/zero of=f`: nothing in the command ends it.
+fn never_ends(command: &str) -> bool {
+    static ENDLESS: OnceLock<Re> = OnceLock::new();
+    static ENDS: OnceLock<Re> = OnceLock::new();
+    let endless = ENDLESS.get_or_init(|| {
+        Re::plain(concat!(
+            r"\b(?:cat|tee|base64|strings|tac|sort|gzip)\s+(?:-\S+\s+)*(?:<\s*)?/dev/(?:zero|u?random|full)\b|",
+            r"\b(?:tr|base64|xxd|od|hexdump|gzip|openssl)\b[^|;&]*<\s*/dev/(?:zero|u?random|full)\b|",
+            r"\bdd\b(?=[^|;&]*\bif=/dev/(?:zero|u?random|full)\b)(?![^|;&]*\bcount=)(?![^|;&]*\bof=/dev/)|",
+            r"(?:^|[;&|(]\s*)yes(?:\s+[\w.'-]+)*\s*>"
+        ))
+    });
+    let ends = ENDS.get_or_init(|| Re::plain(r"\bhead\b|\btimeout\b|\bcount=|\s-(?:n|N|l|m|c)\s*\d|\bsed\b[^|]*\d+q|\bpv\b[^|]*\s-S|\bread\b|>\s*/dev/(?:sd|nvme|vd|hd|mmcblk)"));
+    endless.is_match(command) && !ends.is_match(command)
+}
+
 /// Reasons `command` deserves a second look, in rule order, without duplicates.
 pub fn find_warnings(command: &str) -> Vec<String> {
     let mut found: Vec<String> = Vec::new();
@@ -93,6 +240,12 @@ pub fn find_warnings(command: &str) -> Vec<String> {
         if pattern.is_match(command) && !found.iter().any(|f| f == reason) {
             found.push(reason.to_string());
         }
+    }
+    if let Some(Overwritten { file, .. }) = overwritten_input(command) {
+        found.push(format!("writes over {file} while reading it, which can leave it empty"));
+    }
+    if never_ends(command) {
+        found.push("never stops on its own; what it writes to can fill the disk".to_string());
     }
     found
 }
@@ -148,6 +301,59 @@ mod tests {
             r"echo hi | tee out.txt",
         ] {
             assert!(find_warnings(command).is_empty(), "{command}");
+        }
+    }
+
+    #[test]
+    fn a_file_written_while_it_is_read_is_flagged() {
+        for command in [
+            "tr '[:lower:]' '[:upper:]' < shout.txt > shout.txt",
+            "sort names.txt > names.txt",
+            "sort 'my names.txt' > 'my names.txt'",
+            "grep -v debug f.txt | sort > f.txt",
+            "cd logs && awk '{print $1}' a.log > a.log",
+            "comm -23 <(sort a.txt) <(sort b.txt) > a.txt",
+            "sort names.txt | uniq | tee names.txt",
+            r#"for f in a b; do sort "$f" > "$f"; done"#,
+        ] {
+            assert!(find_warnings(command).iter().any(|w| w.contains("while reading")), "{command}");
+        }
+        for command in [
+            "sort names.txt > sorted.txt",
+            "sort names.txt >> names.txt.bak",
+            "sort -o names.txt names.txt",
+            "sort f.txt > f.txt.tmp && mv f.txt.tmp f.txt",
+            "echo notes.txt > notes.txt",
+            "grep out log.txt > out",
+            "find . -name out.txt > out.txt",
+            "cat a.txt 2> a.txt.err",
+            "sort a.txt > b.txt; sort b.txt > c.txt",
+            "date > date",
+            "echo 'a > a' | cat",
+            "ls > files.txt 2>&1",
+            "cat notes.txt | tee -a notes.txt.bak",
+        ] {
+            assert!(!find_warnings(command).iter().any(|w| w.contains("while reading")), "{command}");
+        }
+    }
+
+    #[test]
+    fn commands_that_never_stop_are_flagged() {
+        for command in ["cat /dev/urandom | tee -a a.txt", "cat /dev/zero > big.bin", "dd if=/dev/zero of=big.bin bs=1M", "tr -dc a-z < /dev/urandom > x", "yes > y.txt"] {
+            assert!(find_warnings(command).iter().any(|w| w.contains("never stops")), "{command}");
+        }
+        for command in [
+            "tr -dc A-Za-z0-9 < /dev/urandom | head -c 20",
+            "dd if=/dev/zero of=big.bin bs=1M count=100",
+            "head -c 10K /dev/urandom >> a.txt",
+            "od -An -N4 -tu4 < /dev/urandom",
+            "yes | apt install vim",
+            "conda create --yes --name py39 'numpy>=1.11'",
+            "printf 'use_proxy = yes' >> ~/.wgetrc",
+            "cat /dev/null > a.log",
+            "sudo dd if=/dev/zero of=/dev/sdb bs=4M",
+        ] {
+            assert!(!find_warnings(command).iter().any(|w| w.contains("never stops")), "{command}");
         }
     }
 
